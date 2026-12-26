@@ -1,0 +1,3449 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Leilão às Cegas — Réveillon 2027 (Multiplayer ao Vivo)</title>
+  <!-- Biblioteca leve de QR Code (com fallback automático se offline) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <!-- Supabase JS v2 (UMD) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.min.js"></script>
+  <style>
+    /* =========================================================================
+       1. DESIGN TOKENS & RESET (100dvh TRAVADO — ZERO SCROLL VERTICAL)
+       ========================================================================= */
+    :root {
+      --bg-deep: #070B19;
+      --bg-mid: #0F172A;
+      --bg-panel: rgba(15, 23, 42, 0.9);
+      --bg-card: rgba(10, 15, 32, 0.94);
+      --gold-light: #FEF08A;
+      --gold: #F5C542;
+      --gold-dark: #D97706;
+      --emerald: #10B981;
+      --emerald-dark: #059669;
+      --cyan: #06B6D4;
+      --rose: #F43F5E;
+      --orange: #F97316;
+      --border-gold: rgba(245, 197, 66, 0.3);
+      --border-subtle: rgba(255, 255, 255, 0.11);
+      --text-main: #F8FAFC;
+      --text-muted: #94A3B8;
+      --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-serif: Georgia, "Times New Roman", serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100dvh;
+      max-height: 100dvh;
+      width: 100vw;
+      overflow: hidden;
+      background: radial-gradient(circle at 20% 0%, #172554 0%, var(--bg-deep) 58%, #040711 100%);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: none;
+    }
+
+    button:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    input, textarea, select {
+      user-select: text;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* =========================================================================
+       2. TELAS PRINCIPAIS (LOBBY, LEILOEIRO E PARTICIPANTE)
+       ========================================================================= */
+    .screen {
+      height: 100dvh;
+      max-height: 100dvh;
+      width: 100vw;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* --- TELA INICIAL (LOBBY — ZERO SCROLL) --- */
+    #screen-lobby {
+      align-items: center;
+      justify-content: center;
+      padding: clamp(10px, 2vh, 22px);
+      gap: clamp(10px, 2vh, 18px);
+    }
+
+    .lobby-header {
+      text-align: center;
+      flex-shrink: 0;
+    }
+
+    .lobby-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(245, 197, 66, 0.14);
+      border: 1px solid rgba(245, 197, 66, 0.42);
+      color: var(--gold-light);
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .lobby-title {
+      font-family: var(--font-serif);
+      font-size: clamp(1.45rem, 3.6vh, 2.5rem);
+      font-weight: 900;
+      background: linear-gradient(135deg, #FFFBEB 0%, var(--gold) 50%, var(--gold-dark) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      line-height: 1.15;
+    }
+
+    .lobby-sub {
+      font-size: clamp(0.78rem, 1.5vh, 0.95rem);
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .lobby-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: clamp(10px, 2vw, 20px);
+      width: 100%;
+      max-width: 920px;
+      flex-shrink: 1;
+      min-height: 0;
+    }
+
+    @media (max-width: 720px) {
+      .lobby-grid {
+        grid-template-columns: 1fr;
+        max-width: 440px;
+      }
+      .lobby-sub { display: none; }
+    }
+
+    .role-card {
+      background: var(--bg-panel);
+      border: 1.5px solid var(--border-gold);
+      border-radius: 20px;
+      padding: clamp(12px, 2.2vh, 22px);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.48);
+    }
+
+    .role-card.player-card {
+      border-color: rgba(6, 182, 212, 0.45);
+    }
+
+    .role-title {
+      font-family: var(--font-serif);
+      font-size: clamp(1rem, 2.2vh, 1.35rem);
+      font-weight: 900;
+      color: var(--gold-light);
+    }
+
+    .role-card.player-card .role-title {
+      color: #67E8F9;
+    }
+
+    .role-desc {
+      font-size: clamp(0.74rem, 1.35vh, 0.85rem);
+      color: var(--text-muted);
+      line-height: 1.35;
+    }
+
+    .field-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .input-dark {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 10px;
+      background: #060914;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: #fff;
+      outline: none;
+    }
+
+    .input-dark:focus {
+      border-color: var(--gold);
+    }
+
+    .emoji-picker {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      gap: 4px;
+    }
+
+    .emoji-btn {
+      padding: 5px 0;
+      border-radius: 8px;
+      font-size: 1.15rem;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1.5px solid transparent;
+      transition: all 0.12s ease;
+    }
+
+    .emoji-btn.selected {
+      background: rgba(6, 182, 212, 0.25);
+      border-color: var(--cyan);
+      transform: scale(1.08);
+    }
+
+    .btn-primary-gold {
+      width: 100%;
+      padding: 11px 16px;
+      border-radius: 12px;
+      font-weight: 900;
+      font-size: 0.92rem;
+      color: #070B19;
+      background: linear-gradient(135deg, var(--gold-light) 0%, var(--gold) 55%, var(--gold-dark) 100%);
+      box-shadow: 0 6px 20px rgba(245, 197, 66, 0.35);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+
+    .btn-primary-gold:hover:not(:disabled) { filter: brightness(1.08); }
+    .btn-primary-gold:active:not(:disabled) { transform: scale(0.985); }
+
+    .btn-primary-cyan {
+      width: 100%;
+      padding: 11px 16px;
+      border-radius: 12px;
+      font-weight: 900;
+      font-size: 0.92rem;
+      color: #04131c;
+      background: linear-gradient(135deg, #67E8F9 0%, var(--cyan) 55%, #0284C7 100%);
+      box-shadow: 0 6px 20px rgba(6, 182, 212, 0.35);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+
+    .btn-primary-cyan:hover:not(:disabled) { filter: brightness(1.08); }
+    .btn-primary-cyan:active:not(:disabled) { transform: scale(0.985); }
+
+    .btn-secondary-dark {
+      padding: 9px 12px;
+      border-radius: 10px;
+      font-weight: 800;
+      font-size: 0.8rem;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--border-subtle);
+      color: #e2e8f0;
+      white-space: nowrap;
+    }
+
+    .btn-secondary-dark:hover:not(:disabled) {
+      background: rgba(245, 197, 66, 0.18);
+      border-color: var(--gold);
+      color: var(--gold-light);
+    }
+
+    .auth-status-pill {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot-live {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--emerald);
+      box-shadow: 0 0 8px var(--emerald);
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .dot-live.reconnecting {
+      background: #F59E0B;
+      box-shadow: 0 0 8px #F59E0B;
+      animation: pulseUrgent 0.8s ease-in-out infinite;
+    }
+
+    /* =========================================================================
+       3. TELA DO LEILOEIRO (TV / NOTEBOOK — 48px TOPBAR + 2 COLUNAS)
+       ========================================================================= */
+    #host-topbar {
+      height: 48px;
+      min-height: 48px;
+      max-height: 48px;
+      background: rgba(4, 7, 17, 0.96);
+      border-bottom: 1px solid var(--border-gold);
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      z-index: 20;
+    }
+
+    .host-left, .host-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .brand-logo {
+      font-family: var(--font-serif);
+      font-weight: 900;
+      font-size: clamp(0.82rem, 1.3vw, 1.02rem);
+      background: linear-gradient(135deg, #FFFBEB, var(--gold));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      white-space: nowrap;
+    }
+
+    .room-pill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, rgba(245, 197, 66, 0.22), rgba(217, 119, 6, 0.24));
+      border: 1.5px solid var(--gold);
+      color: var(--gold-light);
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 900;
+      white-space: nowrap;
+      transition: transform 0.12s ease;
+    }
+
+    .room-pill-btn:hover { transform: scale(1.04); }
+
+    .pin-pill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: rgba(244, 63, 94, 0.14);
+      border: 1px solid rgba(244, 63, 94, 0.45);
+      color: #FDA4AF;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 900;
+      white-space: nowrap;
+    }
+
+    .pin-pill-btn:hover {
+      background: rgba(244, 63, 94, 0.24);
+    }
+
+    .timer-strip {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid var(--border-gold);
+      border-radius: 10px;
+      padding: 3px 6px;
+      flex-shrink: 0;
+    }
+
+    #host-timer-display {
+      font-family: var(--font-mono);
+      font-size: 0.92rem;
+      font-weight: 900;
+      color: var(--gold-light);
+      min-width: 46px;
+      text-align: center;
+    }
+
+    #host-timer-display.urgent {
+      color: #FB7185;
+      animation: pulseUrgent 0.55s ease-in-out infinite;
+    }
+
+    .btn-mini {
+      padding: 3px 7px;
+      border-radius: 6px;
+      font-size: 0.7rem;
+      font-weight: 800;
+      background: rgba(255, 255, 255, 0.08);
+      color: #E2E8F0;
+    }
+
+    .btn-mini:hover:not(:disabled) {
+      background: rgba(245, 197, 66, 0.24);
+      color: var(--gold-light);
+    }
+
+    .btn-mini.active-on {
+      background: rgba(16, 185, 129, 0.26);
+      border: 1px solid rgba(16, 185, 129, 0.6);
+      color: #6EE7B7;
+    }
+
+    .btn-top {
+      padding: 5px 9px;
+      border-radius: 8px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid var(--border-subtle);
+      color: #E2E8F0;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+
+    .btn-top:hover {
+      background: rgba(245, 197, 66, 0.18);
+      border-color: var(--gold);
+      color: var(--gold-light);
+    }
+
+    .btn-top.gold {
+      border-color: rgba(245, 197, 66, 0.42);
+      color: var(--gold-light);
+    }
+
+    /* Corpo 2 Colunas (43% | 57%) */
+    #host-arena {
+      height: calc(100dvh - 48px);
+      max-height: calc(100dvh - 48px);
+      overflow: hidden;
+      display: grid;
+      grid-template-columns: 43% 57%;
+      gap: 12px;
+      padding: 12px;
+    }
+
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-gold);
+      border-radius: 18px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow: hidden;
+      padding: 12px;
+    }
+
+    /* Coluna Esquerda: Palco */
+    .lot-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border-subtle);
+      flex-shrink: 0;
+    }
+
+    .lot-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .lot-num-text {
+      font-weight: 900;
+      font-size: 0.92rem;
+      color: var(--gold-light);
+    }
+
+    .status-badge {
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.66rem;
+      font-weight: 900;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    .status-badge.open {
+      background: rgba(245, 197, 66, 0.18);
+      border: 1px solid var(--gold);
+      color: var(--gold-light);
+    }
+
+    .status-badge.sold {
+      background: rgba(16, 185, 129, 0.22);
+      border: 1px solid var(--emerald);
+      color: #6EE7B7;
+    }
+
+    .stage-center {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-evenly;
+      gap: 10px;
+      padding: 6px 4px;
+      text-align: center;
+      overflow: hidden;
+    }
+
+    .gift-svg-wrap {
+      animation: floatBox 3.2s ease-in-out infinite;
+    }
+
+    .gift-svg-wrap svg {
+      width: clamp(68px, 15vh, 124px);
+      height: clamp(68px, 15vh, 124px);
+      filter: drop-shadow(0 10px 22px rgba(245, 197, 66, 0.35));
+    }
+
+    .clue-card {
+      width: 100%;
+      background: rgba(4, 7, 17, 0.85);
+      border: 1px solid rgba(245, 197, 66, 0.32);
+      border-radius: 16px;
+      padding: clamp(10px, 2vh, 20px) clamp(14px, 2vw, 22px);
+    }
+
+    .clue-label {
+      font-size: 0.68rem;
+      font-weight: 900;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin-bottom: 6px;
+    }
+
+    #host-clue-text {
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-size: clamp(1rem, 2.35vh, 1.55rem);
+      line-height: 1.38;
+      color: #FFFFFF;
+    }
+
+    #host-reveal-box {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      animation: revealPop 0.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .reveal-badge {
+      padding: 5px 14px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 900;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .reveal-badge.good {
+      background: linear-gradient(135deg, #34D399, var(--gold));
+      color: #070B19;
+    }
+
+    .reveal-badge.prank {
+      background: linear-gradient(135deg, var(--orange), var(--rose));
+      color: #FFFFFF;
+    }
+
+    #host-reveal-emoji {
+      font-size: clamp(2.5rem, 7.5vh, 4.4rem);
+      line-height: 1;
+    }
+
+    #host-reveal-title {
+      font-family: var(--font-serif);
+      font-weight: 900;
+      font-size: clamp(1.15rem, 2.8vh, 1.9rem);
+      color: #FFFFFF;
+      line-height: 1.2;
+    }
+
+    .stage-footer {
+      padding-top: 10px;
+      border-top: 1px solid var(--border-subtle);
+      flex-shrink: 0;
+    }
+
+    #btn-host-reveal {
+      width: 100%;
+      padding: 11px 16px;
+      border-radius: 12px;
+      font-size: 0.9rem;
+      font-weight: 900;
+      color: #FFFFFF;
+      background: linear-gradient(135deg, #4F46E5 0%, #9333EA 55%, #DB2777 100%);
+      box-shadow: 0 6px 18px rgba(147, 51, 234, 0.35);
+    }
+
+    #btn-host-reveal.revealed {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--border-subtle);
+      color: #CBD5E1;
+      box-shadow: none;
+    }
+
+    #btn-host-reveal.pulse-hint {
+      box-shadow: 0 0 0 2px var(--gold-light), 0 8px 24px rgba(219, 39, 119, 0.48);
+      animation: pulseUrgent 1.3s ease-in-out infinite;
+    }
+
+    /* Coluna Direita: Pregão Ao Vivo + Participantes */
+    #host-leader-banner {
+      border-radius: 14px;
+      padding: 10px 14px;
+      margin-bottom: 10px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-height: 68px;
+      transition: all 0.25s ease;
+    }
+
+    #host-leader-banner.idle {
+      background: rgba(4, 7, 17, 0.78);
+      border: 1.5px dashed rgba(245, 197, 66, 0.35);
+      justify-content: center;
+      text-align: center;
+    }
+
+    #host-leader-banner.leading {
+      background: linear-gradient(135deg, rgba(245, 197, 66, 0.24) 0%, rgba(217, 119, 6, 0.24) 100%);
+      border: 2px solid var(--gold);
+      box-shadow: 0 0 24px rgba(245, 197, 66, 0.28);
+    }
+
+    #host-leader-banner.sold {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.28) 0%, rgba(245, 197, 66, 0.2) 100%);
+      border: 2px solid var(--emerald);
+      box-shadow: 0 0 24px rgba(16, 185, 129, 0.28);
+    }
+
+    #host-leader-banner.flash-bid {
+      animation: flashBid 0.55s ease;
+    }
+
+    .leader-meta {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .leader-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.68rem;
+      font-weight: 900;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--gold-light);
+    }
+
+    .leader-name {
+      font-size: clamp(1rem, 2.2vh, 1.45rem);
+      font-weight: 900;
+      color: #FFFFFF;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .leader-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .leader-amount {
+      font-family: var(--font-mono);
+      font-size: clamp(1.5rem, 3.6vh, 2.3rem);
+      font-weight: 900;
+      color: var(--gold-light);
+      line-height: 1;
+    }
+
+    .btn-undo {
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: rgba(4, 7, 17, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #E2E8F0;
+      font-size: 0.74rem;
+      font-weight: 800;
+    }
+
+    .btn-undo:hover {
+      background: rgba(244, 63, 94, 0.28);
+      border-color: var(--rose);
+    }
+
+    /* Grade de Participantes (Celulares + Placas Manuais) */
+    #host-players-grid {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      gap: 8px;
+      overflow: hidden;
+    }
+
+    .empty-players {
+      grid-column: 1 / -1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      text-align: center;
+      background: rgba(4, 7, 17, 0.55);
+      border: 1px dashed rgba(255, 255, 255, 0.15);
+      border-radius: 14px;
+      padding: 16px;
+      color: var(--text-muted);
+    }
+
+    .player-tile {
+      background: var(--bg-card);
+      border: 1.5px solid rgba(255, 255, 255, 0.11);
+      border-radius: 13px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      text-align: left;
+      min-height: 0;
+      overflow: hidden;
+      transition: transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .player-tile.phone-type {
+      border-color: rgba(6, 182, 212, 0.35);
+    }
+
+    .player-tile:hover:not(:disabled) {
+      border-color: var(--gold);
+      transform: translateY(-2px);
+      background: rgba(23, 37, 84, 0.9);
+    }
+
+    .player-tile.is-leader {
+      background: linear-gradient(155deg, rgba(245, 197, 66, 0.28) 0%, rgba(15, 23, 42, 0.96) 100%);
+      border: 2px solid var(--gold);
+      box-shadow: 0 0 18px rgba(245, 197, 66, 0.32);
+    }
+
+    .player-tile.is-partner {
+      background: linear-gradient(155deg, rgba(6, 182, 212, 0.25) 0%, rgba(15, 23, 42, 0.96) 100%);
+      border: 2px solid var(--cyan);
+    }
+
+    .player-tile.broke {
+      opacity: 0.45;
+    }
+
+    .pt-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+
+    .pt-type-badge {
+      font-size: 0.66rem;
+      font-weight: 900;
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+
+    .pt-type-badge.phone {
+      background: rgba(6, 182, 212, 0.2);
+      color: #67E8F9;
+    }
+
+    .pt-type-badge.manual {
+      background: rgba(245, 197, 66, 0.16);
+      color: var(--gold-light);
+    }
+
+    .pt-name {
+      font-size: clamp(0.78rem, 1.55vh, 0.96rem);
+      font-weight: 800;
+      color: #F8FAFC;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin: 2px 0;
+    }
+
+    .pt-bottom {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 4px;
+    }
+
+    .pt-balance {
+      font-family: var(--font-mono);
+      font-size: clamp(0.84rem, 1.75vh, 1.08rem);
+      font-weight: 900;
+      color: #34D399;
+    }
+
+    .pt-balance.zero { color: #FB7185; }
+
+    /* Rodapé Direita: BOTÃO GIGANTE VENDIDO! */
+    .host-auction-footer {
+      padding-top: 10px;
+      margin-top: 10px;
+      border-top: 1px solid var(--border-subtle);
+      flex-shrink: 0;
+      display: flex;
+      gap: 8px;
+    }
+
+    #btn-host-sold {
+      flex: 1;
+      padding: clamp(11px, 1.9vh, 16px) 20px;
+      border-radius: 14px;
+      font-size: clamp(1.05rem, 2.3vh, 1.38rem);
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #041F14;
+      background: linear-gradient(135deg, #34D399 0%, var(--emerald) 55%, var(--emerald-dark) 100%);
+      box-shadow: 0 8px 24px rgba(16, 185, 129, 0.4);
+    }
+
+    #btn-host-sold:hover:not(:disabled) { filter: brightness(1.08); }
+
+    #btn-host-next-lot {
+      flex: 1;
+      padding: clamp(11px, 1.9vh, 16px) 20px;
+      border-radius: 14px;
+      font-size: clamp(1rem, 2.2vh, 1.28rem);
+      font-weight: 900;
+      color: #070B19;
+      background: linear-gradient(135deg, var(--gold-light) 0%, var(--gold) 55%, var(--gold-dark) 100%);
+      box-shadow: 0 8px 24px rgba(245, 197, 66, 0.36);
+    }
+
+    /* Abas Mobile do Leiloeiro (< 800px) */
+    #host-mobile-tabs {
+      display: none;
+    }
+
+    @media (max-width: 799px) {
+      #host-arena {
+        height: calc(100dvh - 48px - 54px);
+        max-height: calc(100dvh - 48px - 54px);
+        grid-template-columns: 1fr;
+        padding: 8px;
+        gap: 0;
+      }
+      .host-pane { display: none !important; }
+      .host-pane.active-pane { display: flex !important; }
+      #host-mobile-tabs {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        height: 54px;
+        min-height: 54px;
+        background: rgba(4, 7, 17, 0.98);
+        border-top: 1px solid var(--border-gold);
+        padding: 6px 8px;
+        gap: 8px;
+      }
+      .mob-tab-btn {
+        border-radius: 10px;
+        font-size: 0.82rem;
+        font-weight: 800;
+        background: rgba(255, 255, 255, 0.06);
+        border: 1px solid var(--border-subtle);
+        color: var(--text-muted);
+      }
+      .mob-tab-btn.active {
+        background: rgba(245, 197, 66, 0.2);
+        border-color: var(--gold);
+        color: var(--gold-light);
+      }
+      .hide-sm { display: none !important; }
+    }
+
+    /* =========================================================================
+       4. TELA DO PARTICIPANTE (CELULAR — 100dvh ZERO SCROLL)
+       ========================================================================= */
+    #screen-player {
+      padding: 10px;
+      gap: 8px;
+      justify-content: space-between;
+      max-width: 540px;
+      margin: 0 auto;
+    }
+
+    .player-top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--bg-panel);
+      border: 1px solid rgba(6, 182, 212, 0.35);
+      border-radius: 14px;
+      padding: 8px 12px;
+      flex-shrink: 0;
+    }
+
+    .player-id-info {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .player-avatar-big {
+      font-size: 1.55rem;
+      line-height: 1;
+    }
+
+    .player-name-txt {
+      font-weight: 900;
+      font-size: 0.92rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .player-room-txt {
+      font-size: 0.68rem;
+      color: #67E8F9;
+      font-family: var(--font-mono);
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .player-balance-box {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.22), rgba(6, 182, 212, 0.16));
+      border: 1.5px solid var(--emerald);
+      border-radius: 14px;
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .pb-label {
+      font-size: 0.7rem;
+      font-weight: 900;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #A7F3D0;
+    }
+
+    #player-my-balance {
+      font-family: var(--font-mono);
+      font-size: clamp(1.35rem, 3.6vh, 1.85rem);
+      font-weight: 900;
+      color: #FFFFFF;
+      line-height: 1;
+    }
+
+    #player-my-wins {
+      font-size: 0.85rem;
+      font-weight: 900;
+      color: var(--gold-light);
+      background: rgba(7, 11, 25, 0.65);
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border-gold);
+    }
+
+    /* Card do Lote no Celular */
+    .player-lot-card {
+      flex: 1;
+      min-height: 0;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-gold);
+      border-radius: 16px;
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 6px;
+      overflow: hidden;
+    }
+
+    .pl-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    #player-timer {
+      font-family: var(--font-mono);
+      font-weight: 900;
+      font-size: 0.9rem;
+      padding: 2px 8px;
+      border-radius: 8px;
+      background: rgba(4, 7, 17, 0.8);
+      border: 1px solid var(--border-gold);
+      color: var(--gold-light);
+    }
+
+    #player-timer.urgent {
+      background: rgba(244, 63, 94, 0.25);
+      border-color: var(--rose);
+      color: #FDA4AF;
+      animation: pulseUrgent 0.55s ease-in-out infinite;
+    }
+
+    #player-clue-text {
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-size: clamp(0.88rem, 2vh, 1.12rem);
+      line-height: 1.32;
+      color: #F8FAFC;
+      overflow: hidden;
+      display: -webkit-box;
+      -webkit-line-clamp: 4;
+      -webkit-box-orient: vertical;
+    }
+
+    #player-revealed-card {
+      text-align: center;
+      padding: 6px;
+      border-radius: 12px;
+      background: rgba(4, 7, 17, 0.78);
+      border: 1px solid var(--gold);
+      animation: revealPop 0.35s ease;
+    }
+
+    /* Banner Status do Lance no Celular */
+    #player-status-banner {
+      border-radius: 14px;
+      padding: 10px 12px;
+      text-align: center;
+      font-weight: 900;
+      font-size: clamp(0.9rem, 2.1vh, 1.12rem);
+      flex-shrink: 0;
+      transition: all 0.2s ease;
+    }
+
+    #player-status-banner.winning {
+      background: linear-gradient(135deg, #059669, #10B981);
+      color: #031910;
+      box-shadow: 0 0 22px rgba(16, 185, 129, 0.45);
+    }
+
+    #player-status-banner.losing {
+      background: rgba(245, 197, 66, 0.16);
+      border: 1.5px solid var(--gold);
+      color: var(--gold-light);
+    }
+
+    #player-status-banner.idle {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px dashed var(--border-subtle);
+      color: var(--text-muted);
+    }
+
+    #player-status-banner.sold {
+      background: rgba(16, 185, 129, 0.2);
+      border: 1.5px solid var(--emerald);
+      color: #6EE7B7;
+    }
+
+    /* Grade 3x2 de Lances Rápidos no Celular */
+    .player-quick-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+      flex-shrink: 0;
+    }
+
+    .p-bid-btn {
+      padding: clamp(9px, 1.7vh, 14px) 6px;
+      border-radius: 12px;
+      background: linear-gradient(180deg, rgba(245, 197, 66, 0.22) 0%, rgba(217, 119, 6, 0.18) 100%);
+      border: 1.5px solid rgba(245, 197, 66, 0.5);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      transition: transform 0.1s ease, filter 0.12s ease;
+    }
+
+    .p-bid-btn:active:not(:disabled) {
+      transform: scale(0.95);
+      filter: brightness(1.15);
+    }
+
+    .p-bid-inc {
+      font-size: clamp(0.95rem, 2.2vh, 1.15rem);
+      font-weight: 900;
+      color: var(--gold-light);
+      line-height: 1.05;
+    }
+
+    .p-bid-target {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 800;
+      color: #CBD5E1;
+    }
+
+    /* Linha Inferior do Celular: Campo Livre + DAR LANCE + ALL-IN */
+    .player-custom-row {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    #player-custom-input {
+      width: 96px;
+      padding: 10px 8px;
+      border-radius: 11px;
+      background: #040711;
+      border: 1.5px solid rgba(255, 255, 255, 0.2);
+      font-family: var(--font-mono);
+      font-size: 1rem;
+      font-weight: 900;
+      text-align: center;
+      color: #FFFFFF;
+      outline: none;
+    }
+
+    #player-custom-input:focus { border-color: var(--gold); }
+
+    #btn-player-custom {
+      flex: 1;
+      padding: 10px 10px;
+      border-radius: 11px;
+      font-weight: 900;
+      font-size: 0.88rem;
+      color: #070B19;
+      background: linear-gradient(135deg, var(--gold-light), var(--gold));
+    }
+
+    #btn-player-allin {
+      padding: 10px 12px;
+      border-radius: 11px;
+      font-weight: 900;
+      font-size: 0.82rem;
+      color: #041F14;
+      background: linear-gradient(135deg, #34D399, var(--emerald));
+      white-space: nowrap;
+    }
+
+    /* =========================================================================
+       5. MODAIS (LANCE MANUAL, QR CODE, CONFIG E IMPRESSÃO A4)
+       ========================================================================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(3, 6, 16, 0.84);
+      backdrop-filter: blur(5px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+
+    .modal-card {
+      background: #0F172A;
+      border: 1.5px solid rgba(245, 197, 66, 0.45);
+      border-radius: 20px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+      width: 100%;
+      max-height: 92dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      animation: revealPop 0.2s ease-out forwards;
+    }
+
+    .modal-header {
+      padding: 13px 18px;
+      background: rgba(4, 7, 17, 0.85);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .modal-title {
+      font-family: var(--font-serif);
+      font-size: 1.12rem;
+      font-weight: 900;
+      color: var(--gold-light);
+    }
+
+    .btn-close {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.08);
+      color: #CBD5E1;
+      font-weight: 900;
+    }
+
+    .btn-close:hover { background: rgba(244, 63, 94, 0.28); color: #fff; }
+
+    .modal-body {
+      padding: 16px 18px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .modal-footer {
+      padding: 12px 18px;
+      background: rgba(4, 7, 17, 0.85);
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .quick-grid-6 {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 6px;
+    }
+
+    .quick-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .btn-quick {
+      padding: 9px 4px;
+      border-radius: 9px;
+      font-weight: 900;
+      font-size: 0.8rem;
+      background: rgba(245, 197, 66, 0.16);
+      border: 1px solid rgba(245, 197, 66, 0.42);
+      color: var(--gold-light);
+    }
+
+    .btn-quick:hover { background: rgba(245, 197, 66, 0.3); }
+
+    .btn-quick.allin {
+      background: rgba(16, 185, 129, 0.22);
+      border-color: var(--emerald);
+      color: #6EE7B7;
+    }
+
+    .qr-box {
+      background: #FFFFFF;
+      padding: 14px;
+      border-radius: 16px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto;
+    }
+
+    .big-room-code {
+      font-family: var(--font-mono);
+      font-size: 3rem;
+      font-weight: 900;
+      letter-spacing: 0.22em;
+      color: var(--gold-light);
+      text-align: center;
+    }
+
+    .qr-host-pin-box {
+      width: 100%;
+      background: rgba(244, 63, 94, 0.12);
+      border: 1px dashed rgba(244, 63, 94, 0.5);
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-size: 0.78rem;
+      color: #FECDD3;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .tabs-bar {
+      display: flex;
+      gap: 6px;
+      padding: 10px 18px 0;
+      border-bottom: 1px solid var(--border-subtle);
+      background: rgba(4, 7, 17, 0.55);
+      flex-shrink: 0;
+    }
+
+    .cfg-tab {
+      padding: 8px 14px;
+      border-radius: 10px 10px 0 0;
+      font-size: 0.8rem;
+      font-weight: 800;
+      color: var(--text-muted);
+      border-bottom: 2px solid transparent;
+    }
+
+    .cfg-tab.active {
+      color: var(--gold-light);
+      background: rgba(255, 255, 255, 0.06);
+      border-bottom-color: var(--gold);
+    }
+
+    .cfg-row {
+      background: rgba(4, 7, 17, 0.65);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    /* Impressão A4 */
+    #print-modal-card {
+      max-width: 960px;
+      background: #FFFFFF;
+      color: #0F172A;
+    }
+
+    .print-toolbar {
+      padding: 12px 16px;
+      background: #070B19;
+      color: #FFFFFF;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1px solid var(--border-gold);
+      flex-shrink: 0;
+    }
+
+    #print-preview-area {
+      padding: 20px;
+      overflow-y: auto;
+      background: #FFFFFF;
+      color: #0F172A;
+      flex: 1;
+    }
+
+    .print-section-title {
+      font-size: 0.82rem;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: #1E293B;
+      border-bottom: 2px solid #D97706;
+      padding-bottom: 4px;
+      margin-bottom: 12px;
+    }
+
+    .bills-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+
+    .bill-item {
+      border: 2.5px dashed #475569;
+      border-radius: 12px;
+      padding: 12px 16px;
+      height: 112px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .paddles-print-grid-4 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+    }
+
+    .paddles-print-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 18px;
+    }
+
+    .paddle-print-item {
+      border: 3px dashed #0F172A;
+      border-radius: 16px;
+      background: #FFFFFF;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 18px;
+    }
+
+    .paddle-print-item.size-4 { height: 220px; }
+    .paddle-print-item.size-2 { height: 410px; }
+
+    /* Confetes e Toast */
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 60;
+    }
+
+    #toast-wrap {
+      position: fixed;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 80;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: none;
+      width: min(420px, 92vw);
+    }
+
+    .toast {
+      padding: 9px 14px;
+      border-radius: 11px;
+      font-size: 0.84rem;
+      font-weight: 800;
+      text-align: center;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+      border: 1px solid rgba(245, 197, 66, 0.5);
+      background: #131C36;
+      color: var(--gold-light);
+      animation: revealPop 0.2s ease-out;
+    }
+
+    .toast.success { background: #064E3B; border-color: #34D399; color: #D1FAE5; }
+    .toast.warn { background: #78350F; border-color: #FBBF24; color: #FEF3C7; }
+    .toast.error { background: #881337; border-color: #FB7185; color: #FFE4E6; }
+
+    /* =========================================================================
+       6. ANIMAÇÕES & IMPRESSÃO A4
+       ========================================================================= */
+    @keyframes floatBox {
+      0%, 100% { transform: translateY(0) rotate(0deg); }
+      50% { transform: translateY(-6px) rotate(1.5deg); }
+    }
+
+    @keyframes revealPop {
+      0% { opacity: 0; transform: scale(0.9); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+
+    @keyframes pulseUrgent {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.72; transform: scale(1.03); }
+    }
+
+    @keyframes flashBid {
+      0% { box-shadow: 0 0 0 0 rgba(245, 197, 66, 0.9); transform: scale(1.02); }
+      100% { box-shadow: 0 0 24px rgba(245, 197, 66, 0.28); transform: scale(1); }
+    }
+
+    @media print {
+      html, body {
+        height: auto !important;
+        max-height: none !important;
+        width: auto !important;
+        overflow: visible !important;
+        background: #FFFFFF !important;
+        color: #000000 !important;
+      }
+      .screen, #confetti-canvas, #toast-wrap, #modal-bid, #modal-qr, #modal-config, #modal-manual-player {
+        display: none !important;
+      }
+      #modal-print {
+        display: block !important;
+        position: static !important;
+        background: #FFFFFF !important;
+        padding: 0 !important;
+        backdrop-filter: none !important;
+      }
+      #print-modal-card {
+        max-width: none !important;
+        max-height: none !important;
+        border: none !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+      }
+      .print-toolbar { display: none !important; }
+      #print-preview-area { overflow: visible !important; padding: 0 !important; }
+      .print-break-after { page-break-after: always; break-after: page; }
+      .bill-item, .paddle-print-item {
+        page-break-inside: avoid;
+        break-inside: avoid;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="confetti-canvas"></canvas>
+  <div id="toast-wrap"></div>
+
+  <!-- =========================================================================
+       TELA 1: LOBBY / ESCOLHA DE PAPEL (ZERO SCROLL)
+       ========================================================================= -->
+  <section id="screen-lobby" class="screen">
+    <div class="lobby-header">
+      <div class="lobby-badge">🥂 Multiplayer ao Vivo • Supabase Realtime</div>
+      <h1 class="lobby-title">Leilão às Cegas — Réveillon 2027</h1>
+      <p class="lobby-sub">A TV comanda o pregão e cada familiar dá seus lances pelo próprio celular — sem instalar nada.</p>
+    </div>
+
+    <div class="lobby-grid">
+      <!-- Cartão Leiloeiro / TV -->
+      <div class="role-card">
+        <div>
+          <h2 class="role-title">📺 Criar / Abrir Sala (Leiloeiro / TV)</h2>
+          <p class="role-desc" style="margin-top:4px;">Use no notebook ou na TV para projetar os lotes, o QR Code, o cronômetro e bater o martelo.</p>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:7px;">
+          <input id="host-create-pin" type="text" maxlength="4" inputmode="numeric" placeholder="PIN do leiloeiro (4 dígitos — opcional)" class="input-dark" style="font-family:var(--font-mono); text-align:center; letter-spacing:0.15em;" />
+          <button id="btn-create-room" type="button" class="btn-primary-gold">✨ Criar Nova Sala (Código de 4 Dígitos)</button>
+        </div>
+
+        <div style="border-top:1px solid var(--border-subtle); padding-top:10px;">
+          <div style="font-size:0.72rem; color:var(--text-muted); margin-bottom:6px; font-weight:700;">Ou retome uma sala já criada (código + PIN):</div>
+          <div class="field-row">
+            <input id="host-rejoin-code" type="text" maxlength="4" inputmode="numeric" placeholder="Sala" class="input-dark" style="font-family:var(--font-mono); text-align:center; letter-spacing:0.15em;" />
+            <input id="host-rejoin-pin" type="password" maxlength="4" inputmode="numeric" placeholder="PIN" class="input-dark" style="font-family:var(--font-mono); text-align:center; letter-spacing:0.15em;" />
+            <button id="btn-rejoin-host" type="button" class="btn-secondary-dark">Abrir TV</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cartão Participante / Celular -->
+      <div class="role-card player-card">
+        <div>
+          <h2 class="role-title">📱 Entrar pelo Celular (Participante)</h2>
+          <p class="role-desc" style="margin-top:4px;">Digite o código da TV, escolha seu nome e avatar para dar lances ao vivo.</p>
+        </div>
+
+        <div class="field-row">
+          <input id="join-room-code" type="text" maxlength="4" inputmode="numeric" placeholder="Sala (4 dígitos)" class="input-dark" style="max-width:130px; font-family:var(--font-mono); text-align:center; letter-spacing:0.15em;" />
+          <input id="join-player-name" type="text" maxlength="20" placeholder="Seu nome (ex: Tia Maria)" class="input-dark" />
+        </div>
+
+        <div>
+          <div style="font-size:0.7rem; color:var(--text-muted); margin-bottom:5px; font-weight:700;">Escolha seu avatar:</div>
+          <div id="lobby-emoji-picker" class="emoji-picker">
+            <button type="button" class="emoji-btn selected" data-emoji="🥂">🥂</button>
+            <button type="button" class="emoji-btn" data-emoji="🎉">🎉</button>
+            <button type="button" class="emoji-btn" data-emoji="⭐">⭐</button>
+            <button type="button" class="emoji-btn" data-emoji="🍀">🍀</button>
+            <button type="button" class="emoji-btn" data-emoji="🎩">🎩</button>
+            <button type="button" class="emoji-btn" data-emoji="👑">👑</button>
+            <button type="button" class="emoji-btn" data-emoji="🎁">🎁</button>
+            <button type="button" class="emoji-btn" data-emoji="🚀">🚀</button>
+          </div>
+        </div>
+
+        <button id="btn-join-player" type="button" class="btn-primary-cyan">🚀 Entrar no Leilão</button>
+      </div>
+    </div>
+
+    <div class="auth-status-pill">
+      <span class="dot-live" id="auth-dot"></span>
+      <span id="auth-status-text">Conectando ao Supabase em tempo real...</span>
+    </div>
+  </section>
+
+  <!-- =========================================================================
+       TELA 2: LEILOEIRO (TV / NOTEBOOK — 100dvh ZERO SCROLL)
+       ========================================================================= -->
+  <section id="screen-host" class="screen hidden">
+    <!-- Barra Superior (48px) -->
+    <header id="host-topbar">
+      <div class="host-left">
+        <span class="brand-logo">🥂 LEILÃO 2027</span>
+        <button id="btn-open-qr" type="button" class="room-pill-btn" title="Clique para abrir QR Code e Link de Convite">
+          <span class="dot-live" id="host-live-dot"></span>
+          <span>SALA:</span>
+          <span id="host-room-code-label">----</span>
+          <span>📱</span>
+        </button>
+        <button id="btn-toggle-pin" type="button" class="pin-pill-btn hide-sm" title="PIN secreto do leiloeiro — clique para mostrar/ocultar">
+          <span>🔒 PIN:</span>
+          <span id="host-pin-label">••••</span>
+        </button>
+      </div>
+
+      <!-- Cronômetro Integrado + Badge +5s -->
+      <div class="timer-strip">
+        <button id="btn-t30" type="button" class="btn-mini">30s</button>
+        <button id="btn-t60" type="button" class="btn-mini hide-sm">60s</button>
+        <span id="host-timer-display">00:30</span>
+        <button id="btn-t-toggle" type="button" class="btn-mini active-on" title="Iniciar / Pausar">▶</button>
+        <button id="btn-t-reset" type="button" class="btn-mini" title="Resetar">↺</button>
+        <button id="btn-t-antisnipe" type="button" class="btn-mini active-on hide-sm" title="Prorrogação automática +5s se chegar lance nos últimos 5s">+5s</button>
+      </div>
+
+      <div class="host-right">
+        <button id="btn-sound" type="button" class="btn-top" title="Ligar/Desligar Som">🔊</button>
+        <button id="btn-add-manual-player" type="button" class="btn-top gold" title="Adicionar participante sem celular (Modo Híbrido)">
+          <span>+</span><span class="hide-sm">Placa Manual</span>
+        </button>
+        <button id="btn-open-config" type="button" class="btn-top" title="Configurações">⚙️<span class="hide-sm">Config</span></button>
+        <button id="btn-open-print" type="button" class="btn-top" title="Imprimir Notas e Placas A4">🖨️<span class="hide-sm">Imprimir</span></button>
+        <button id="btn-host-exit" type="button" class="btn-top" title="Sair para a tela inicial">Sair</button>
+      </div>
+    </header>
+
+    <!-- Arena 2 Colunas (43% Palco | 57% Pregão & Participantes) -->
+    <main id="host-arena">
+      <!-- COLUNA ESQUERDA: PALCO DO LOTE -->
+      <section id="host-pane-stage" class="panel host-pane active-pane">
+        <div class="lot-nav">
+          <button id="btn-prev-lot" type="button" class="btn-secondary-dark">◀</button>
+          <div class="lot-title-wrap">
+            <span id="host-lot-counter" class="lot-num-text">Lote 1 de 10</span>
+            <span id="host-lot-status" class="status-badge open">EM ABERTO</span>
+          </div>
+          <button id="btn-next-lot" type="button" class="btn-secondary-dark">▶</button>
+        </div>
+
+        <div class="stage-center">
+          <!-- Caixa Misteriosa -->
+          <div id="host-closed-box">
+            <div class="gift-svg-wrap">
+              <svg viewBox="0 0 160 160" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect x="24" y="64" width="112" height="78" rx="12" fill="url(#gBox)" stroke="#FEF08A" stroke-width="3.5"/>
+                <rect x="16" y="42" width="128" height="26" rx="8" fill="url(#gLid)" stroke="#FEF08A" stroke-width="3.5"/>
+                <rect x="70" y="42" width="20" height="100" fill="url(#gRib)"/>
+                <path d="M80 42C60 42 44 30 50 18C56 6 76 20 80 42Z" fill="#FDE047" stroke="#B45309" stroke-width="2.5"/>
+                <path d="M80 42C100 42 116 30 110 18C104 6 84 20 80 42Z" fill="#FDE047" stroke="#B45309" stroke-width="2.5"/>
+                <circle cx="80" cy="103" r="22" fill="#070B19" stroke="#FDE047" stroke-width="3"/>
+                <text id="svg-lot-num" x="80" y="112" text-anchor="middle" fill="#FDE047" font-size="24" font-weight="900">01</text>
+                <defs>
+                  <linearGradient id="gBox" x1="24" y1="64" x2="136" y2="142" gradientUnits="userSpaceOnUse">
+                    <stop stop-color="#1E3A8A"/><stop offset="1" stop-color="#070B19"/>
+                  </linearGradient>
+                  <linearGradient id="gLid" x1="16" y1="42" x2="144" y2="68" gradientUnits="userSpaceOnUse">
+                    <stop stop-color="#2563EB"/><stop offset="1" stop-color="#0F172A"/>
+                  </linearGradient>
+                  <linearGradient id="gRib" x1="70" y1="42" x2="90" y2="142" gradientUnits="userSpaceOnUse">
+                    <stop stop-color="#FEF08A"/><stop offset="0.5" stop-color="#F5C542"/><stop offset="1" stop-color="#D97706"/>
+                  </linearGradient>
+                </defs>
+              </svg>
+            </div>
+          </div>
+
+          <!-- Cartão Revelado -->
+          <div id="host-reveal-box" class="hidden">
+            <span id="host-reveal-badge" class="reveal-badge good">🎁 PRÊMIO BOM</span>
+            <div id="host-reveal-emoji">🎁</div>
+            <h2 id="host-reveal-title">Caixa de bombom ou panetone</h2>
+          </div>
+
+          <!-- Pista -->
+          <div class="clue-card">
+            <div class="clue-label">Pista do Leiloeiro</div>
+            <blockquote id="host-clue-text"></blockquote>
+          </div>
+        </div>
+
+        <div class="stage-footer">
+          <button id="btn-host-reveal" type="button">🔓 REVELAR CONTEÚDO DO LOTE</button>
+        </div>
+      </section>
+
+      <!-- COLUNA DIREITA: PREGÃO AO VIVO & PARTICIPANTES UNIFICADOS -->
+      <section id="host-pane-auction" class="panel host-pane">
+        <!-- Banner Vencedor Temporário -->
+        <div id="host-leader-banner" class="idle"></div>
+
+        <!-- Grade de Participantes (Celulares + Placas Manuais) -->
+        <div id="host-players-grid"></div>
+
+        <!-- Rodapé: Botão Gigante VENDIDO! ou PRÓXIMO LOTE -->
+        <div class="host-auction-footer">
+          <button id="btn-host-sold" type="button" disabled>🔨 VENDIDO!</button>
+          <button id="btn-host-next-lot" type="button" class="hidden">➡️ PRÓXIMO LOTE</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- Abas Mobile no modo Leiloeiro (< 800px) -->
+    <nav id="host-mobile-tabs">
+      <button type="button" class="mob-tab-btn active" data-pane="host-pane-stage">🎁 Palco</button>
+      <button type="button" class="mob-tab-btn" data-pane="host-pane-auction">🔨 Pregão &amp; Placas</button>
+    </nav>
+  </section>
+
+  <!-- =========================================================================
+       TELA 3: PARTICIPANTE NO CELULAR (100dvh ZERO SCROLL)
+       ========================================================================= -->
+  <section id="screen-player" class="screen hidden">
+    <!-- Topo Compacto -->
+    <div class="player-top-bar">
+      <div class="player-id-info">
+        <span id="player-my-avatar" class="player-avatar-big">🥂</span>
+        <div style="min-width:0;">
+          <div id="player-my-name" class="player-name-txt">Participante</div>
+          <div class="player-room-txt">
+            <span class="dot-live" id="player-live-dot" style="width:7px;height:7px;"></span>
+            <span id="player-room-badge">SALA ---- • AO VIVO</span>
+          </div>
+        </div>
+      </div>
+      <button id="btn-player-exit" type="button" class="btn-secondary-dark" style="padding:6px 10px; font-size:0.74rem;">Sair</button>
+    </div>
+
+    <!-- Meu Saldo -->
+    <div class="player-balance-box">
+      <div>
+        <div class="pb-label">Meu Saldo Disponível</div>
+        <div id="player-my-balance">R$ 100</div>
+      </div>
+      <span id="player-my-wins">🏆 0</span>
+    </div>
+
+    <!-- Card do Lote Atual + Pista + Cronômetro -->
+    <div class="player-lot-card">
+      <div class="pl-header">
+        <span id="player-lot-num" style="font-weight:900; font-size:0.84rem; color:var(--gold-light);">Lote 1 de 10</span>
+        <span id="player-timer">00:30</span>
+      </div>
+      <div id="player-clue-text">Carregando pista...</div>
+      <div id="player-revealed-card" class="hidden">
+        <div id="player-revealed-badge" style="font-size:0.7rem; font-weight:900; color:var(--gold-light);"></div>
+        <div id="player-revealed-item" style="font-weight:900; font-size:1rem; color:#fff; margin-top:2px;"></div>
+      </div>
+    </div>
+
+    <!-- Banner de Status do Lance Atual -->
+    <div id="player-status-banner" class="idle">Aguardando primeiro lance...</div>
+
+    <!-- Grade 3x2 de Lances Rápidos (+1, +2, +5, +10, +15, +20) -->
+    <div class="player-quick-grid" id="player-quick-grid">
+      <button type="button" class="p-bid-btn" data-inc="1"><span class="p-bid-inc">+ R$ 1</span><span class="p-bid-target">ir p/ R$ 1</span></button>
+      <button type="button" class="p-bid-btn" data-inc="2"><span class="p-bid-inc">+ R$ 2</span><span class="p-bid-target">ir p/ R$ 2</span></button>
+      <button type="button" class="p-bid-btn" data-inc="5"><span class="p-bid-inc">+ R$ 5</span><span class="p-bid-target">ir p/ R$ 5</span></button>
+      <button type="button" class="p-bid-btn" data-inc="10"><span class="p-bid-inc">+ R$ 10</span><span class="p-bid-target">ir p/ R$ 10</span></button>
+      <button type="button" class="p-bid-btn" data-inc="15"><span class="p-bid-inc">+ R$ 15</span><span class="p-bid-target">ir p/ R$ 15</span></button>
+      <button type="button" class="p-bid-btn" data-inc="20"><span class="p-bid-inc">+ R$ 20</span><span class="p-bid-target">ir p/ R$ 20</span></button>
+    </div>
+
+    <!-- Linha Inferior: Lance Personalizado + ALL-IN -->
+    <div class="player-custom-row">
+      <input id="player-custom-input" type="number" min="1" step="1" inputmode="numeric" placeholder="R$" />
+      <button id="btn-player-custom" type="button">DAR LANCE</button>
+      <button id="btn-player-allin" type="button">ALL-IN</button>
+    </div>
+  </section>
+
+  <!-- =========================================================================
+       MODAL 1: LANCE MANUAL DO LEILOEIRO (CLICAR EM QUALQUER PARTICIPANTE)
+       ========================================================================= -->
+  <div id="modal-bid" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:500px;">
+      <div class="modal-header">
+        <h3 id="bid-modal-title" class="modal-title">Lance Manual</h3>
+        <button id="btn-close-bid" type="button" class="btn-close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div style="display:flex; justify-content:space-between; font-size:0.82rem; background:rgba(4,7,17,0.7); padding:9px 12px; border-radius:10px;">
+          <span>Saldo: <strong id="bid-modal-bal" style="color:#34D399; font-family:var(--font-mono);">R$ 100</strong></span>
+          <span>Lance atual: <strong id="bid-modal-cur" style="color:var(--gold-light); font-family:var(--font-mono);">R$ 0</strong></span>
+        </div>
+
+        <div style="display:flex; align-items:center; gap:8px; background:#040711; border:2px solid var(--gold); border-radius:12px; padding:6px 14px;">
+          <span style="font-family:var(--font-mono); font-size:1.3rem; font-weight:900; color:var(--gold);">R$</span>
+          <input id="bid-modal-input" type="number" min="1" step="1" inputmode="numeric" style="width:100%; background:transparent; border:none; outline:none; font-family:var(--font-mono); font-size:2rem; font-weight:900; color:#fff;" />
+        </div>
+
+        <div class="quick-grid-6">
+          <button type="button" class="btn-quick" data-add="1">+ R$ 1</button>
+          <button type="button" class="btn-quick" data-add="2">+ R$ 2</button>
+          <button type="button" class="btn-quick" data-add="5">+ R$ 5</button>
+          <button type="button" class="btn-quick" data-add="10">+ R$ 10</button>
+          <button type="button" class="btn-quick" data-add="15">+ R$ 15</button>
+          <button type="button" class="btn-quick" data-add="20">+ R$ 20</button>
+        </div>
+
+        <div class="quick-grid-3">
+          <button type="button" class="btn-quick" data-add="50">+ R$ 50</button>
+          <button type="button" id="btn-bid-allin" class="btn-quick allin">Tudo (All-in)</button>
+          <button type="button" id="btn-bid-reset" class="btn-quick" style="background:rgba(255,255,255,0.08); border-color:var(--border-subtle); color:#cbd5e1;">Igualar</button>
+        </div>
+
+        <div id="bid-modal-error" style="font-size:0.78rem; font-weight:800; color:#FB7185; min-height:16px;"></div>
+
+        <div style="background:rgba(6,182,212,0.09); border:1px solid rgba(6,182,212,0.3); border-radius:10px; padding:9px 11px;">
+          <label for="bid-consorcio-select" style="font-size:0.74rem; font-weight:800; color:#67E8F9; display:block; margin-bottom:5px;">🤝 Consórcio (dividir com outro participante)?</label>
+          <select id="bid-consorcio-select" class="input-dark" style="padding:7px 10px; font-size:0.82rem;">
+            <option value="">Não, lance individual</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-cancel-bid" type="button" class="btn-secondary-dark">Cancelar</button>
+        <button id="btn-confirm-bid" type="button" class="btn-primary-gold">✅ OK / CONFIRMAR LANCE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL 2: ADICIONAR PLACA MANUAL (MODO HÍBRIDO)
+       ========================================================================= -->
+  <div id="modal-manual-player" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:400px;">
+      <div class="modal-header">
+        <h3 class="modal-title">🏷️ Nova Placa Manual (Sem Celular)</h3>
+        <button id="btn-close-manual" type="button" class="btn-close">✕</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size:0.8rem; color:var(--text-muted);">Ideal para crianças, idosos ou duplas que vão jogar no grito enquanto o leiloeiro registra os lances na TV.</p>
+        <input id="manual-player-name" type="text" maxlength="20" placeholder="Nome (ex: Vovó Ana / Placa #01)" class="input-dark" />
+      </div>
+      <div class="modal-footer">
+        <button id="btn-cancel-manual" type="button" class="btn-secondary-dark">Cancelar</button>
+        <button id="btn-save-manual" type="button" class="btn-primary-gold">Adicionar à Sala</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL 3: QR CODE & CONVITE PARA A FAMÍLIA
+       ========================================================================= -->
+  <div id="modal-qr" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:440px; text-align:center;">
+      <div class="modal-header">
+        <h3 class="modal-title">📱 Convidar Família para o Leilão</h3>
+        <button id="btn-close-qr" type="button" class="btn-close">✕</button>
+      </div>
+      <div class="modal-body" style="align-items:center;">
+        <p style="font-size:0.84rem; color:var(--text-muted);">Aponte a câmera do celular para o QR Code ou digite o código da sala:</p>
+        <div id="qr-container" class="qr-box"></div>
+        <div id="qr-room-code" class="big-room-code">----</div>
+        <div class="qr-host-pin-box">
+          <span>🔒 <strong>PIN do Leiloeiro (anote, não compartilhe):</strong></span>
+          <strong id="qr-host-pin" style="font-family:var(--font-mono); font-size:1rem; color:#FFF;">----</strong>
+        </div>
+        <button id="btn-copy-invite" type="button" class="btn-primary-gold">📋 Copiar Link para WhatsApp</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL 4: CONFIGURAÇÕES DO LEILOEIRO
+       ========================================================================= -->
+  <div id="modal-config" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:760px;">
+      <div class="modal-header">
+        <h3 class="modal-title">⚙️ Configurações da Sala</h3>
+        <button id="btn-close-config" type="button" class="btn-close">✕</button>
+      </div>
+      <div class="tabs-bar">
+        <button type="button" class="cfg-tab active" data-tab="cfg-general">🔧 Saldo &amp; Reset</button>
+        <button type="button" class="cfg-tab" data-tab="cfg-players">👥 Participantes</button>
+        <button type="button" class="cfg-tab" data-tab="cfg-lots">🎁 Lotes (<span id="cfg-lots-count">10</span>)</button>
+      </div>
+      <div class="modal-body">
+        <div id="cfg-general" class="cfg-panel" style="display:flex; flex-direction:column; gap:12px;">
+          <div class="cfg-row">
+            <label style="font-size:0.8rem; font-weight:800; color:var(--gold-light);">Saldo Inicial Padrão (R$)</label>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button type="button" class="btn-secondary-dark cfg-bal-btn" data-bal="100">R$ 100</button>
+              <button type="button" class="btn-secondary-dark cfg-bal-btn" data-bal="200">R$ 200</button>
+              <button type="button" class="btn-secondary-dark cfg-bal-btn" data-bal="500">R$ 500</button>
+              <button type="button" class="btn-secondary-dark cfg-bal-btn" data-bal="1000">R$ 1.000</button>
+            </div>
+            <span style="font-size:0.74rem; color:var(--text-muted);">Define o saldo para novos jogadores e ao clicar em "Resetar Leilão".</span>
+          </div>
+          <div class="cfg-row" style="border-color:rgba(244,63,94,0.4); background:rgba(136,19,55,0.2);">
+            <strong style="color:#FDA4AF; font-size:0.88rem;">Resetar Leilão</strong>
+            <span style="font-size:0.76rem; color:#CBD5E1;">Reabre todos os lotes, zera os lances e restaura o saldo inicial de todos os participantes da sala.</span>
+            <div style="display:flex; gap:8px; margin-top:4px;">
+              <button id="btn-reset-ask" type="button" class="btn-secondary-dark" style="border-color:#FB7185; color:#FDA4AF;">🔄 Resetar Leilão</button>
+              <button id="btn-reset-confirm" type="button" class="btn-secondary-dark hidden" style="background:#E11D48; color:#fff; border-color:#fff;">⚠️ Confirmar Reset?</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="cfg-players" class="cfg-panel hidden" style="display:flex; flex-direction:column; gap:8px;">
+          <div id="cfg-players-list" style="display:flex; flex-direction:column; gap:8px;"></div>
+        </div>
+
+        <div id="cfg-lots" class="cfg-panel hidden" style="display:flex; flex-direction:column; gap:10px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span style="font-size:0.78rem; color:var(--text-muted);">Edite, adicione ou remova lotes e clique em Salvar Lotes.</span>
+            <div style="display:flex; gap:6px;">
+              <button id="btn-cfg-add-lot" type="button" class="btn-secondary-dark">+ Novo Lote</button>
+              <button id="btn-cfg-save-lots" type="button" class="btn-primary-gold" style="width:auto; padding:7px 14px; font-size:0.8rem;">💾 Salvar Lotes</button>
+            </div>
+          </div>
+          <div id="cfg-lots-list" style="display:flex; flex-direction:column; gap:8px;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL 5: IMPRESSÃO A4 (NOTAS FICTÍCIAS & PLACAS NUMERADAS)
+       ========================================================================= -->
+  <div id="modal-print" class="modal-backdrop hidden">
+    <div id="print-modal-card" class="modal-card">
+      <div class="print-toolbar">
+        <strong style="font-family:var(--font-serif); color:var(--gold-light);">🖨️ Notas Fictícias &amp; Placas — Folha A4</strong>
+        <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+          <select id="print-what" class="input-dark" style="width:auto; padding:5px 8px; font-size:0.76rem;">
+            <option value="both">Notas + Placas</option>
+            <option value="bills">Apenas Notas</option>
+            <option value="paddles">Apenas Placas</option>
+          </select>
+          <select id="print-bill-kit" class="input-dark" style="width:auto; padding:5px 8px; font-size:0.76rem;">
+            <option value="small">Kit Pequeno (R$ 1 a R$ 50)</option>
+            <option value="high">Kit Alto (R$ 50 a R$ 500)</option>
+          </select>
+          <select id="print-paddle-size" class="input-dark" style="width:auto; padding:5px 8px; font-size:0.76rem;">
+            <option value="4">Placas: 4 por folha</option>
+            <option value="2">Placas: 2 por folha</option>
+          </select>
+          <button id="btn-do-print" type="button" class="btn-primary-gold" style="width:auto; padding:6px 14px; font-size:0.78rem;">🖨️ Imprimir</button>
+          <button id="btn-close-print" type="button" class="btn-secondary-dark" style="padding:6px 10px;">Fechar</button>
+        </div>
+      </div>
+      <div id="print-preview-area">
+        <div id="print-bills-section">
+          <div class="print-section-title">Cédulas Oficiais — Réveillon 2027</div>
+          <div id="print-bills-grid" class="bills-grid"></div>
+        </div>
+        <div id="print-paddles-section">
+          <div class="print-section-title">Placas Numeradas (#01 a #12) — Leilão às Cegas</div>
+          <div id="print-paddles-grid" class="paddles-print-grid-4"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       SUPABASE REALTIME + LÓGICA MULTIPLAYER EM TEMPO REAL
+       ========================================================================= -->
+  <script>
+    /***************************************************************************
+     * 1. CONFIGURAÇÃO SUPABASE & ESTADO LOCAL
+     ***************************************************************************/
+    const SUPABASE_URL = 'https://rpklfwciydhjupuexyqh.supabase.co';
+    const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_f7cLnyrIOrBOlTwV_TLPOQ_I-GMYewS';
+
+    const STORAGE_PLAYER_ID_KEY = 'leilao_2027_player_id';
+    const STORAGE_SESSION_KEY = 'leilao_2027_session';
+
+    let sb = null;
+    let currentPlayerId = getOrCreatePlayerId();
+
+    // Estado local da sessão
+    let currentRole = null; // 'host' | 'player'
+    let currentRoomCode = null;
+    let currentHostPin = null;
+    let showPinInTopbar = false;
+    let roomData = null;
+    let secretLots = []; // Apenas no modo Host (nunca enviado para jogadores antes de revelar)
+    let draftLots = [];  // Rascunho editável no modal Config
+    let roomChannel = null;
+    let selectedAvatar = '🥂';
+    let soundEnabled = true;
+    let lastKnownLotIdx = -1;
+    let activeManualBidPlayerId = null;
+    let timerUiInterval = null;
+    let lastBeepSec = -1;
+    let serverOffsetMs = 0; // server_now_ms - Date.now()
+    let wakeLockSentinel = null;
+
+    const DEFAULT_LOTS = [
+      { id: 1, secretItem: 'Caixa de bombom ou panetone', type: 'good', clue: 'É o item mais disputado de qualquer festa. Se você abrir agora, todo mundo aqui vai virar seu melhor amigo.', revealed: false, status: 'pending', soldPrice: 0, winnerName: '' },
+      { id: 2, secretItem: '1 rolo de papel higiênico numa caixa gigante', type: 'prank', clue: 'Absolutamente indispensável em qualquer casa. A gente só dá o devido valor na hora do aperto.', revealed: false, status: 'pending', soldPrice: 0, winnerName: '' },
+      { id: 3, secretItem: 'Bebida especial gelada', type: 'good', clue: 'Vai muito bem gelado, solta a língua e garante que a conversa na mesa renda bem mais.', revealed: false, status: 'pending', soldPrice: 0, winnerName: '' },
+      { id: 4, secretItem: 'Esponja de louça + detergente', type: 'prank', clue: 'Um kit completo de tratamento para as mãos, garantindo momentos de paz e reflexão logo após o almoço.', revealed: false, status: 'pending', soldPrice: 0, winnerName: '' },
+      { id: 5, secretItem: 'Nota surpresa em dinheiro numa caixa grande', type: 'good', clue: 'Dizem que não traz felicidade, mas todo mundo aqui brigaria por isso. Já adianto: vale muito mais que a caixa!', revealed: false, status: 'pending', soldPrice: 0, winnerName: '' },
+      { id: 6, secretItem: 'Uma cebola bonita num saquinho de presente', type: 'prank', clue: 'Um presente tão emocionante que é capaz de fazer até o mais durão da família derramar uma lágrima.', revealed: false, status: 'pending', soldPrice: 0, winnerName: '' },
+      { id: 7, secretItem: 'Vale "Fugir da Louça" / 1º da fila do almoço', type: 'good', clue: 'Não pesa quase nada e não vende no mercado, mas amanhã na hora do almoço vai valer ouro puro!', revealed: false, status: 'pending', soldPrice: 0, winnerName: '' },
+      { id: 8, secretItem: 'Kit café ou lanche caprichado', type: 'good', clue: 'Ideal para começar o primeiro dia de 2027 com o pé direito e com muito mais disposição.', revealed: false, status: 'pending', soldPrice: 0, winnerName: '' },
+      { id: 9, secretItem: 'Pente ou pacote de pregadores de roupa', type: 'prank', clue: 'Serve para colocar ordem na bagunça e segurar firme o que não pode cair de jeito nenhum.', revealed: false, status: 'pending', soldPrice: 0, winnerName: '' },
+      { id: 10, secretItem: 'Kit Grande Final (chocolate + petisco + mimo surpresa)', type: 'good', clue: 'A joia da coroa desta noite. Quem guardou fôlego e teve paciência até agora vai sair rindo à toa!', revealed: false, status: 'pending', soldPrice: 0, winnerName: '' }
+    ];
+
+    /***************************************************************************
+     * 2. UTILITÁRIOS (SEGURANÇA XSS, PERSISTÊNCIA, ERROS, WAKE LOCK)
+     ***************************************************************************/
+    function escapeHtml(value) {
+      return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function getOrCreatePlayerId() {
+      try {
+        let id = localStorage.getItem(STORAGE_PLAYER_ID_KEY);
+        if (!id) {
+          if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+            id = 'p_' + window.crypto.randomUUID();
+          } else {
+            id = 'p_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
+          }
+          localStorage.setItem(STORAGE_PLAYER_ID_KEY, id);
+        }
+        return id;
+      } catch {
+        return 'p_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
+      }
+    }
+
+    function saveSession(sessionObj) {
+      try {
+        localStorage.setItem(STORAGE_SESSION_KEY, JSON.stringify(sessionObj));
+      } catch { /* ignore */ }
+    }
+
+    function loadSession() {
+      try {
+        const raw = localStorage.getItem(STORAGE_SESSION_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch {
+        return null;
+      }
+    }
+
+    function clearSession() {
+      try {
+        localStorage.removeItem(STORAGE_SESSION_KEY);
+      } catch { /* ignore */ }
+    }
+
+    function formatBRL(v) {
+      return 'R$ ' + Number(v || 0).toLocaleString('pt-BR');
+    }
+
+    function formatRpcError(err) {
+      const msg = String(err?.message || err || '');
+      if (msg.includes('SALA_NAO_ENCONTRADA')) return 'Sala não encontrada. Confira o código de 4 dígitos.';
+      if (msg.includes('PIN_INVALIDO')) return 'PIN do leiloeiro incorreto!';
+      if (msg.includes('PIN_FORMATO_INVALIDO')) return 'Informe exatamente 4 dígitos numéricos para o PIN (ou deixe em branco).';
+      if (msg.includes('NOME_OBRIGATORIO')) return 'Digite um nome para continuar.';
+      if (msg.includes('LOTE_ENCERRADO')) return 'Este lote já foi encerrado!';
+      if (msg.includes('LOTE_JA_VENDIDO')) return 'Este lote já foi vendido.';
+      if (msg.includes('SEM_LANCES')) return 'Nenhum lance registrado ainda.';
+      if (msg.includes('LOTES_MINIMO_UM')) return 'A sala precisa ter pelo menos 1 lote.';
+      if (msg.includes('CONSORCIO_INVALIDO')) return 'Escolha um sócio diferente para o consórcio.';
+      if (msg.includes('PARTICIPANTE_NAO_ENCONTRADO')) return 'Participante não encontrado na sala.';
+      if (msg.includes('VALOR_INVALIDO')) return 'Informe um valor de lance válido.';
+      if (msg.includes('LANCE_SUPERADO:')) {
+        const cur = msg.split('LANCE_SUPERADO:')[1].trim().split(/\s/)[0];
+        return `Opa! Alguém acabou de cobrir para ${formatBRL(cur)}.`;
+      }
+      if (msg.includes('SALDO_INSUFICIENTE:')) {
+        const max = msg.split('SALDO_INSUFICIENTE:')[1].trim().split(/\s/)[0];
+        return `Saldo insuficiente! Máximo disponível: ${formatBRL(max)}.`;
+      }
+      return msg || 'Erro ao comunicar com o servidor.';
+    }
+
+    function showToast(msg, type = 'info') {
+      const wrap = document.getElementById('toast-wrap');
+      const el = document.createElement('div');
+      el.className = `toast ${type}`;
+      el.textContent = msg;
+      wrap.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 2800);
+    }
+
+    function setConnectionStatus(connected) {
+      ['host-live-dot', 'player-live-dot'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle('reconnecting', !connected);
+      });
+    }
+
+    async function acquireWakeLock() {
+      if (!('wakeLock' in navigator) || !currentRole) return;
+      try {
+        if (wakeLockSentinel) return;
+        wakeLockSentinel = await navigator.wakeLock.request('screen');
+        wakeLockSentinel.addEventListener('release', () => {
+          wakeLockSentinel = null;
+        });
+      } catch {
+        // Silencioso: alguns navegadores bloqueiam fora de HTTPS ou economia de bateria
+      }
+    }
+
+    async function releaseWakeLock() {
+      if (wakeLockSentinel) {
+        try { await wakeLockSentinel.release(); } catch { /* ignore */ }
+        wakeLockSentinel = null;
+      }
+    }
+
+    function mapRoomRow(row) {
+      if (!row) return null;
+      return {
+        roomCode: row.room_code,
+        startingBalance: Number(row.starting_balance ?? 100),
+        currentLotIndex: Number(row.current_lot_index ?? 0),
+        biddingOpen: Boolean(row.bidding_open),
+        currentBid: Number(row.current_bid ?? 0),
+        leaderId: row.leader_id || null,
+        leaderName: row.leader_name || '',
+        leaderType: row.leader_type || null,
+        leaderCoId: row.leader_co_id || null,
+        leaderCoName: row.leader_co_name || '',
+        previousBidState: row.previous_bid_state || null,
+        timerDuration: Number(row.timer_duration ?? 30),
+        timerEndAt: row.timer_end_at != null ? Number(row.timer_end_at) : null,
+        timerPausedRemaining: row.timer_paused_remaining != null ? Number(row.timer_paused_remaining) : null,
+        antiSniping: Boolean(row.anti_sniping),
+        lots: Array.isArray(row.lots) ? row.lots : [],
+        players: row.players && typeof row.players === 'object' ? row.players : {}
+      };
+    }
+
+    function syncServerClock(serverNowMs) {
+      if (serverNowMs != null && Number.isFinite(Number(serverNowMs))) {
+        serverOffsetMs = Number(serverNowMs) - Date.now();
+      }
+    }
+
+    function applyRoomSnapshot(nextData) {
+      if (!nextData) return;
+
+      // Detecta chegada de novo lance para tocar som e dar flash na TV
+      if (roomData && nextData.currentLotIndex === roomData.currentLotIndex && nextData.currentBid > roomData.currentBid) {
+        if (currentRole === 'host') {
+          playBidSound();
+          const banner = document.getElementById('host-leader-banner');
+          banner.classList.remove('flash-bid');
+          void banner.offsetWidth;
+          banner.classList.add('flash-bid');
+        }
+      }
+
+      if (nextData.currentLotIndex !== lastKnownLotIdx) {
+        lastKnownLotIdx = nextData.currentLotIndex;
+        lastBeepSec = -1;
+      }
+
+      roomData = nextData;
+      if (currentRole === 'host') renderHost();
+      else if (currentRole === 'player') renderPlayer();
+    }
+
+    function initSupabase() {
+      const statusTxt = document.getElementById('auth-status-text');
+      const dot = document.getElementById('auth-dot');
+      if (!window.supabase || typeof window.supabase.createClient !== 'function') {
+        statusTxt.textContent = 'Erro ao carregar biblioteca do Supabase. Verifique sua internet.';
+        dot.style.background = '#F43F5E';
+        return false;
+      }
+      sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+        auth: { persistSession: false, autoRefreshToken: false }
+      });
+      statusTxt.textContent = 'Conectado ao vivo via Supabase! Pronto para criar ou entrar em uma sala.';
+      dot.style.background = '#10B981';
+      return true;
+    }
+
+    /***************************************************************************
+     * 3. WEB AUDIO API (SONS OFFLINE) & CONFETES
+     ***************************************************************************/
+    let audioCtx = null;
+    function getAudioCtx() {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    }
+
+    function playBidSound() {
+      if (!soundEnabled) return;
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      [660, 990].forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + i * 0.055);
+        gain.gain.setValueAtTime(0.18, now + i * 0.055);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.055 + 0.14);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(now + i * 0.055); osc.stop(now + i * 0.055 + 0.15);
+      });
+    }
+
+    function playTickSound() {
+      if (!soundEnabled) return;
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      const t = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(1046, t);
+      gain.gain.setValueAtTime(0.16, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.start(t); osc.stop(t + 0.08);
+    }
+
+    function playGavelSound() {
+      if (!soundEnabled) return;
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      for (let i = 0; i < 2; i++) {
+        const t = ctx.currentTime + i * 0.18;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(220, t);
+        osc.frequency.exponentialRampToValueAtTime(50, t + 0.12);
+        gain.gain.setValueAtTime(0.85, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(t); osc.stop(t + 0.17);
+      }
+    }
+
+    function playFanfareSound() {
+      if (!soundEnabled) return;
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+        const t = ctx.currentTime + idx * 0.1;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(f, t);
+        gain.gain.setValueAtTime(0.24, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + (idx === 3 ? 0.5 : 0.15));
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(t); osc.stop(t + (idx === 3 ? 0.52 : 0.17));
+      });
+    }
+
+    function playWompWompSound() {
+      if (!soundEnabled) return;
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      const notes = [
+        { f: 392.0, d: 0.24 },
+        { f: 369.99, d: 0.24 },
+        { f: 349.23, d: 0.24 },
+        { f: 329.63, d: 0.62, slide: 277.18 }
+      ];
+      let offset = 0;
+      notes.forEach((n) => {
+        const t = ctx.currentTime + offset;
+        const osc = ctx.createOscillator();
+        const filter = ctx.createBiquadFilter();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(880, t);
+        osc.frequency.setValueAtTime(n.f, t);
+        if (n.slide) osc.frequency.linearRampToValueAtTime(n.slide, t + n.d);
+        gain.gain.setValueAtTime(0.18, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + n.d);
+        osc.connect(filter); filter.connect(gain); gain.connect(ctx.destination);
+        osc.start(t); osc.stop(t + n.d + 0.02);
+        offset += n.d * 0.92;
+      });
+    }
+
+    // Confetes
+    const confettiCanvas = document.getElementById('confetti-canvas');
+    const cCtx = confettiCanvas.getContext('2d');
+    let confettiParticles = [];
+    let confettiAnimId = null;
+
+    function resizeConfetti() {
+      confettiCanvas.width = window.innerWidth;
+      confettiCanvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeConfetti);
+    resizeConfetti();
+
+    function launchConfetti(count = 110) {
+      const colors = ['#FEF08A', '#F5C542', '#10B981', '#FFFFFF', '#06B6D4', '#FB7185'];
+      for (let i = 0; i < count; i++) {
+        confettiParticles.push({
+          x: window.innerWidth * (0.15 + Math.random() * 0.7),
+          y: window.innerHeight * 0.35 + (Math.random() * 40 - 20),
+          vx: (Math.random() - 0.5) * 14,
+          vy: -Math.random() * 14 - 4,
+          size: Math.random() * 8 + 4,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          rot: Math.random() * 360,
+          vRot: (Math.random() - 0.5) * 12,
+          life: 1
+        });
+      }
+      if (!confettiAnimId) animateConfetti();
+    }
+
+    function animateConfetti() {
+      cCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+      confettiParticles.forEach(p => {
+        p.x += p.vx; p.y += p.vy; p.vy += 0.32; p.vx *= 0.99; p.rot += p.vRot; p.life -= 0.011;
+        cCtx.save();
+        cCtx.translate(p.x, p.y);
+        cCtx.rotate((p.rot * Math.PI) / 180);
+        cCtx.globalAlpha = Math.max(0, p.life);
+        cCtx.fillStyle = p.color;
+        cCtx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2);
+        cCtx.restore();
+      });
+      confettiParticles = confettiParticles.filter(p => p.life > 0 && p.y < confettiCanvas.height + 40);
+      if (confettiParticles.length > 0) confettiAnimId = requestAnimationFrame(animateConfetti);
+      else { confettiAnimId = null; cCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height); }
+    }
+
+    /***************************************************************************
+     * 4. NAVEGAÇÃO ENTRE TELAS & REALTIME (SUPABASE)
+     ***************************************************************************/
+    function showScreen(id) {
+      ['screen-lobby', 'screen-host', 'screen-player'].forEach(s => {
+        document.getElementById(s).classList.toggle('hidden', s !== id);
+      });
+    }
+
+    async function refreshRoom() {
+      if (!sb || !currentRoomCode) return;
+      try {
+        const { data, error } = await sb.rpc('leilao_get_room', { p_room_code: currentRoomCode });
+        if (error) throw error;
+        syncServerClock(data.server_now_ms);
+        applyRoomSnapshot(mapRoomRow(data.room));
+      } catch (err) {
+        if (String(err?.message || '').includes('SALA_NAO_ENCONTRADA')) {
+          showToast('Esta sala foi encerrada ou removida.', 'error');
+          leaveRoom();
+        }
+      }
+    }
+
+    function unsubscribeChannel() {
+      if (roomChannel && sb) {
+        try { sb.removeChannel(roomChannel); } catch { /* ignore */ }
+        roomChannel = null;
+      }
+    }
+
+    function subscribeToRoom(code) {
+      unsubscribeChannel();
+      currentRoomCode = code;
+      setConnectionStatus(false);
+
+      roomChannel = sb
+        .channel(`leilao-room-${code}`)
+        .on(
+          'postgres_changes',
+          {
+            event: 'UPDATE',
+            schema: 'public',
+            table: 'leilao_rooms',
+            filter: `room_code=eq.${code}`
+          },
+          (payload) => {
+            if (payload && payload.new) {
+              applyRoomSnapshot(mapRoomRow(payload.new));
+            }
+          }
+        )
+        .on(
+          'postgres_changes',
+          {
+            event: 'DELETE',
+            schema: 'public',
+            table: 'leilao_rooms',
+            filter: `room_code=eq.${code}`
+          },
+          () => {
+            showToast('Esta sala foi removida.', 'error');
+            leaveRoom();
+          }
+        )
+        .subscribe((status) => {
+          if (status === 'SUBSCRIBED') {
+            setConnectionStatus(true);
+            refreshRoom();
+          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+            setConnectionStatus(false);
+          }
+        });
+
+      startTimerDisplayLoop();
+      acquireWakeLock();
+    }
+
+    function leaveRoom(clearSaved = true) {
+      unsubscribeChannel();
+      if (timerUiInterval) { clearInterval(timerUiInterval); timerUiInterval = null; }
+      releaseWakeLock();
+      if (clearSaved) clearSession();
+      currentRole = null;
+      currentRoomCode = null;
+      currentHostPin = null;
+      showPinInTopbar = false;
+      roomData = null;
+      secretLots = [];
+      draftLots = [];
+      lastKnownLotIdx = -1;
+      showScreen('screen-lobby');
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && currentRole && currentRoomCode) {
+        refreshRoom();
+        acquireWakeLock();
+      }
+    });
+
+    /***************************************************************************
+     * 5. CRIAR SALA (HOST), RETOMAR COM PIN & ENTRAR (PARTICIPANTE)
+     ***************************************************************************/
+    async function createNewRoom() {
+      if (!sb) { showToast('Aguarde a conexão...', 'warn'); return; }
+      const rawPin = document.getElementById('host-create-pin').value.trim();
+      if (rawPin && !/^\d{4}$/.test(rawPin)) {
+        showToast('O PIN deve ter exatamente 4 dígitos numéricos (ou deixe em branco).', 'warn');
+        return;
+      }
+
+      const btn = document.getElementById('btn-create-room');
+      btn.disabled = true;
+      try {
+        const { data, error } = await sb.rpc('leilao_create_room', {
+          p_host_pin: rawPin || null,
+          p_default_lots: DEFAULT_LOTS
+        });
+        if (error) throw error;
+
+        syncServerClock(data.server_now_ms);
+        currentRole = 'host';
+        currentRoomCode = data.room_code;
+        currentHostPin = data.host_pin;
+        showPinInTopbar = false;
+        secretLots = Array.isArray(data.secret_lots) ? data.secret_lots : [];
+        saveSession({ role: 'host', roomCode: currentRoomCode, hostPin: currentHostPin });
+
+        showScreen('screen-host');
+        applyRoomSnapshot(mapRoomRow(data.room));
+        subscribeToRoom(currentRoomCode);
+        openQrModal();
+        showToast(`🎉 Sala ${currentRoomCode} criada! Anote seu PIN: ${currentHostPin}`, 'success');
+      } catch (err) {
+        console.error(err);
+        showToast(formatRpcError(err), 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function rejoinAsHost(codeOverride = null, pinOverride = null, silentFail = false) {
+      if (!sb) return false;
+      const code = (codeOverride ?? document.getElementById('host-rejoin-code').value).trim();
+      const pin = (pinOverride ?? document.getElementById('host-rejoin-pin').value).trim();
+      if (!/^\d{4}$/.test(code)) {
+        if (!silentFail) showToast('Digite o código da sala (4 dígitos).', 'warn');
+        return false;
+      }
+      if (!/^\d{4}$/.test(pin)) {
+        if (!silentFail) showToast('Digite o PIN do leiloeiro (4 dígitos).', 'warn');
+        return false;
+      }
+      try {
+        const { data, error } = await sb.rpc('leilao_verify_host', {
+          p_room_code: code,
+          p_host_pin: pin
+        });
+        if (error) throw error;
+
+        syncServerClock(data.server_now_ms);
+        currentRole = 'host';
+        currentRoomCode = code;
+        currentHostPin = pin;
+        showPinInTopbar = false;
+        secretLots = Array.isArray(data.secret_lots) ? data.secret_lots : [];
+        saveSession({ role: 'host', roomCode: code, hostPin: pin });
+
+        showScreen('screen-host');
+        applyRoomSnapshot(mapRoomRow(data.room));
+        subscribeToRoom(code);
+        if (!silentFail) showToast(`📺 Reconectado à Sala ${code}!`, 'success');
+        return true;
+      } catch (err) {
+        if (!silentFail) showToast(formatRpcError(err), 'error');
+        return false;
+      }
+    }
+
+    async function joinAsPlayer(opts = null) {
+      if (!sb) { showToast('Aguarde a conexão...', 'warn'); return false; }
+      const silentFail = Boolean(opts?.silentFail);
+      const code = (opts?.code ?? document.getElementById('join-room-code').value).trim();
+      const name = (opts?.name ?? document.getElementById('join-player-name').value).trim();
+      const avatar = opts?.avatar ?? selectedAvatar;
+
+      if (!/^\d{4}$/.test(code)) {
+        if (!silentFail) showToast('Digite o código de 4 dígitos da TV.', 'warn');
+        return false;
+      }
+      if (!name) {
+        if (!silentFail) showToast('Digite seu nome para entrar.', 'warn');
+        return false;
+      }
+
+      try {
+        const { data, error } = await sb.rpc('leilao_join_player', {
+          p_room_code: code,
+          p_player_id: currentPlayerId,
+          p_name: name,
+          p_avatar: avatar
+        });
+        if (error) throw error;
+
+        syncServerClock(data.server_now_ms);
+        currentRole = 'player';
+        currentRoomCode = code;
+        selectedAvatar = avatar;
+        saveSession({ role: 'player', roomCode: code, playerName: name, avatar });
+
+        showScreen('screen-player');
+        applyRoomSnapshot(mapRoomRow(data.room));
+        subscribeToRoom(code);
+        if (!silentFail) showToast(`🥂 Bem-vindo(a) à Sala ${code}!`, 'success');
+        return true;
+      } catch (err) {
+        if (!silentFail) showToast(formatRpcError(err), 'error');
+        return false;
+      }
+    }
+
+    /***************************************************************************
+     * 6. AÇÕES ATÔMICAS (LANCE & AÇÕES DO LEILOEIRO)
+     ***************************************************************************/
+    async function placeBidAtomic(playerId, amount, coPlayerId = null, asHost = false) {
+      if (!sb || !currentRoomCode) return false;
+      const bidVal = Math.floor(Number(amount) || 0);
+      if (bidVal <= 0) { showToast('Informe um valor válido.', 'warn'); return false; }
+
+      try {
+        const { data, error } = await sb.rpc('leilao_place_bid', {
+          p_room_code: currentRoomCode,
+          p_player_id: playerId,
+          p_amount: bidVal,
+          p_co_player_id: coPlayerId || null,
+          p_host_pin: asHost ? currentHostPin : null
+        });
+        if (error) throw error;
+
+        syncServerClock(data.server_now_ms);
+        applyRoomSnapshot(mapRoomRow(data.room));
+        if (navigator.vibrate) navigator.vibrate(40);
+        return true;
+      } catch (err) {
+        showToast(formatRpcError(err), 'warn');
+        return false;
+      }
+    }
+
+    async function hostAction(action, payload = {}) {
+      if (!sb || !currentRoomCode || !currentHostPin) return null;
+      try {
+        const { data, error } = await sb.rpc('leilao_host_action', {
+          p_room_code: currentRoomCode,
+          p_host_pin: currentHostPin,
+          p_action: action,
+          p_payload: payload
+        });
+        if (error) throw error;
+
+        syncServerClock(data.server_now_ms);
+        if (Array.isArray(data.secret_lots)) secretLots = data.secret_lots;
+        applyRoomSnapshot(mapRoomRow(data.room));
+        return data;
+      } catch (err) {
+        showToast(formatRpcError(err), 'error');
+        return null;
+      }
+    }
+
+    async function undoLastBid() {
+      const res = await hostAction('undo_bid');
+      if (res) showToast('↩ Último lance desfeito.', 'info');
+    }
+
+    async function sellCurrentLot() {
+      const res = await hostAction('sell_lot');
+      if (!res) return;
+      const room = mapRoomRow(res.room);
+      const lot = room.lots[room.currentLotIndex];
+      playGavelSound();
+      launchConfetti(130);
+      if (lot) showToast(`🔨 VENDIDO para ${lot.winnerName} por ${formatBRL(lot.soldPrice)}!`, 'success');
+    }
+
+    async function changeLot(newIndex) {
+      if (!roomData) return;
+      await hostAction('change_lot', { index: newIndex });
+    }
+
+    async function toggleRevealLot() {
+      if (!roomData) return;
+      const res = await hostAction('toggle_reveal');
+      if (!res) return;
+      const room = mapRoomRow(res.room);
+      const lot = room.lots[room.currentLotIndex];
+      if (lot && lot.revealed) {
+        if (lot.type === 'prank') playWompWompSound();
+        else { playFanfareSound(); launchConfetti(90); }
+      }
+    }
+
+    /***************************************************************************
+     * 7. CRONÔMETRO SINCRONIZADO COM RELÓGIO DO SERVIDOR
+     ***************************************************************************/
+    function getRemainingMs() {
+      if (!roomData) return 30000;
+      if (roomData.timerEndAt) {
+        const nowSynced = Date.now() + serverOffsetMs;
+        return Math.max(0, roomData.timerEndAt - nowSynced);
+      }
+      return roomData.timerPausedRemaining ?? ((roomData.timerDuration || 30) * 1000);
+    }
+
+    function startTimerDisplayLoop() {
+      if (timerUiInterval) clearInterval(timerUiInterval);
+      timerUiInterval = setInterval(() => {
+        if (!roomData) return;
+        const ms = getRemainingMs();
+        const sec = Math.ceil(ms / 1000);
+        const m = String(Math.floor(sec / 60)).padStart(2, '0');
+        const s = String(sec % 60).padStart(2, '0');
+        const text = `${m}:${s}`;
+
+        const hostDisp = document.getElementById('host-timer-display');
+        const playerDisp = document.getElementById('player-timer');
+        if (hostDisp) {
+          hostDisp.textContent = text;
+          hostDisp.classList.toggle('urgent', Boolean(roomData.timerEndAt && sec <= 10 && sec > 0));
+        }
+        if (playerDisp) {
+          playerDisp.textContent = text;
+          playerDisp.classList.toggle('urgent', Boolean(roomData.timerEndAt && sec <= 5 && sec > 0));
+        }
+
+        if (currentRole === 'host' && roomData.timerEndAt) {
+          if (sec <= 10 && sec > 0 && sec !== lastBeepSec) {
+            lastBeepSec = sec;
+            playTickSound();
+          } else if (sec === 0 && lastBeepSec !== 0) {
+            lastBeepSec = 0;
+            playGavelSound();
+            showToast('⏱️ Tempo esgotado! Hora de bater o martelo!', 'warn');
+          }
+        }
+      }, 200);
+    }
+
+    async function setHostTimer(seconds, autoStart = false) {
+      await hostAction('set_timer', { seconds, autoStart });
+    }
+
+    async function toggleHostTimer() {
+      await hostAction('toggle_timer');
+    }
+
+    /***************************************************************************
+     * 8. RENDERIZAÇÃO DA TELA DO LEILOEIRO (TV)
+     ***************************************************************************/
+    function renderHost() {
+      if (!roomData || !roomData.lots.length) return;
+      const lot = roomData.lots[roomData.currentLotIndex] || roomData.lots[0];
+      const numStr = String(roomData.currentLotIndex + 1).padStart(2, '0');
+
+      document.getElementById('host-room-code-label').textContent = roomData.roomCode;
+      document.getElementById('host-pin-label').textContent = showPinInTopbar ? (currentHostPin || '----') : '••••';
+      document.getElementById('btn-t-toggle').textContent = roomData.timerEndAt ? '⏸' : '▶';
+      document.getElementById('btn-t-antisnipe').classList.toggle('active-on', Boolean(roomData.antiSniping));
+      document.getElementById('btn-sound').textContent = soundEnabled ? '🔊' : '🔇';
+
+      // Palco
+      document.getElementById('host-lot-counter').textContent = `Lote ${roomData.currentLotIndex + 1} de ${roomData.lots.length}`;
+      const statusBadge = document.getElementById('host-lot-status');
+      statusBadge.textContent = lot.status === 'sold' ? 'VENDIDO' : 'EM ABERTO';
+      statusBadge.className = `status-badge ${lot.status === 'sold' ? 'sold' : 'open'}`;
+      document.getElementById('btn-prev-lot').disabled = roomData.currentLotIndex === 0;
+      document.getElementById('btn-next-lot').disabled = roomData.currentLotIndex === roomData.lots.length - 1;
+
+      document.getElementById('svg-lot-num').textContent = numStr;
+      document.getElementById('host-clue-text').textContent = `"${lot.clue}"`;
+
+      const closedBox = document.getElementById('host-closed-box');
+      const revealBox = document.getElementById('host-reveal-box');
+      const btnReveal = document.getElementById('btn-host-reveal');
+
+      if (lot.revealed) {
+        closedBox.classList.add('hidden');
+        revealBox.classList.remove('hidden');
+        btnReveal.textContent = '🙈 Ocultar Conteúdo';
+        btnReveal.className = 'revealed';
+        const isPrank = lot.type === 'prank';
+        const rb = document.getElementById('host-reveal-badge');
+        rb.textContent = isPrank ? '😂 PEGADINHA!' : '🎁 PRÊMIO BOM!';
+        rb.className = `reveal-badge ${isPrank ? 'prank' : 'good'}`;
+        document.getElementById('host-reveal-emoji').textContent = isPrank ? '😂' : '🎁';
+        document.getElementById('host-reveal-title').textContent = lot.secretItem;
+      } else {
+        closedBox.classList.remove('hidden');
+        revealBox.classList.add('hidden');
+        btnReveal.textContent = '🔓 REVELAR CONTEÚDO DO LOTE';
+        btnReveal.className = lot.status === 'sold' ? 'pulse-hint' : '';
+      }
+
+      // Banner Vencedor Temporário
+      const banner = document.getElementById('host-leader-banner');
+      if (lot.status === 'sold') {
+        banner.className = 'sold';
+        banner.innerHTML = `
+          <div class="leader-meta">
+            <span class="leader-kicker" style="color:#6EE7B7;">🔨 ARREMATADO!</span>
+            <span class="leader-name">${escapeHtml(lot.winnerName)}</span>
+          </div>
+          <div class="leader-right">
+            <span class="leader-amount" style="color:#6EE7B7;">${escapeHtml(formatBRL(lot.soldPrice))}</span>
+          </div>
+        `;
+      } else if (roomData.leaderId && roomData.currentBid > 0) {
+        const displayLeader = roomData.leaderCoId
+          ? `${roomData.leaderName} + ${roomData.leaderCoName}`
+          : roomData.leaderName;
+        banner.className = 'leading';
+        banner.innerHTML = `
+          <div class="leader-meta">
+            <span class="leader-kicker"><span class="dot-live"></span> AO VIVO • VENCEDOR TEMPORÁRIO</span>
+            <span class="leader-name">${escapeHtml(displayLeader)}</span>
+          </div>
+          <div class="leader-right">
+            <span class="leader-amount">${escapeHtml(formatBRL(roomData.currentBid))}</span>
+            <button id="btn-host-undo" type="button" class="btn-undo">↩ Desfazer</button>
+          </div>
+        `;
+        document.getElementById('btn-host-undo').addEventListener('click', undoLastBid);
+      } else {
+        banner.className = 'idle';
+        banner.innerHTML = `<div style="color:var(--text-muted); font-size:0.9rem; font-weight:700;">Aguardando lances pelo celular ou clique em um participante abaixo</div>`;
+      }
+
+      // Grade de Participantes (Celulares + Placas Manuais)
+      const grid = document.getElementById('host-players-grid');
+      const playersList = Object.values(roomData.players || {}).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
+      grid.innerHTML = '';
+
+      if (playersList.length === 0) {
+        grid.style.gridTemplateColumns = '1fr';
+        grid.innerHTML = `
+          <div class="empty-players">
+            <div style="font-size:2rem;">📱</div>
+            <strong style="color:#fff;">Nenhum participante na sala ainda</strong>
+            <span style="font-size:0.8rem;">Clique em <strong style="color:var(--gold-light);">SALA: ${escapeHtml(roomData.roomCode)}</strong> no topo para mostrar o QR Code na TV ou adicione uma <strong style="color:var(--gold-light);">+ Placa Manual</strong>.</span>
+          </div>
+        `;
+      } else {
+        const cols = playersList.length <= 4 ? 2 : playersList.length <= 9 ? 3 : playersList.length <= 16 ? 4 : 5;
+        grid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+        grid.style.gridAutoRows = '1fr';
+
+        playersList.forEach(p => {
+          const isLeader = lot.status !== 'sold' && roomData.leaderId === p.id;
+          const isPartner = lot.status !== 'sold' && roomData.leaderCoId === p.id;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.disabled = lot.status === 'sold';
+          btn.className = `player-tile ${p.type === 'phone' ? 'phone-type' : ''} ${isLeader ? 'is-leader' : ''} ${isPartner ? 'is-partner' : ''} ${p.balance <= 0 ? 'broke' : ''}`;
+          btn.innerHTML = `
+            <div class="pt-top">
+              <span class="pt-type-badge ${p.type === 'phone' ? 'phone' : 'manual'}">${p.type === 'phone' ? '📱 Celular' : '🏷️ Manual'}</span>
+              <span style="font-size:0.72rem; font-weight:900; color:var(--gold-light);">${p.wins > 0 ? '🏆' + escapeHtml(p.wins) : ''}</span>
+            </div>
+            <div class="pt-name">${escapeHtml(p.avatar)} ${escapeHtml(p.name)}</div>
+            <div class="pt-bottom">
+              <span class="pt-balance ${p.balance <= 0 ? 'zero' : ''}">${escapeHtml(formatBRL(p.balance))}</span>
+              ${isLeader ? '<span style="font-size:0.65rem; font-weight:900; color:var(--gold-light);">👑 LÍDER</span>' : ''}
+              ${isPartner ? '<span style="font-size:0.65rem; font-weight:900; color:#67E8F9;">🤝 SÓCIO</span>' : ''}
+            </div>
+          `;
+          btn.addEventListener('click', () => openManualBidModal(p.id));
+          grid.appendChild(btn);
+        });
+      }
+
+      // Botão Gigante VENDIDO! ou PRÓXIMO LOTE
+      const btnSold = document.getElementById('btn-host-sold');
+      const btnNext = document.getElementById('btn-host-next-lot');
+      if (lot.status === 'sold') {
+        btnSold.classList.add('hidden');
+        btnNext.classList.remove('hidden');
+        btnNext.disabled = roomData.currentLotIndex >= roomData.lots.length - 1;
+        btnNext.textContent = roomData.currentLotIndex < roomData.lots.length - 1 ? '➡️ PRÓXIMO LOTE' : '🏆 LEILÃO CONCLUÍDO!';
+      } else {
+        btnSold.classList.remove('hidden');
+        btnNext.classList.add('hidden');
+        btnSold.disabled = !roomData.leaderId || roomData.currentBid <= 0;
+      }
+    }
+
+    /***************************************************************************
+     * 9. RENDERIZAÇÃO DA TELA DO PARTICIPANTE (CELULAR)
+     ***************************************************************************/
+    function renderPlayer() {
+      if (!roomData) return;
+      const me = roomData.players?.[currentPlayerId];
+      if (!me) {
+        showToast('Você foi removido da sala pelo leiloeiro.', 'warn');
+        leaveRoom();
+        return;
+      }
+
+      const lot = roomData.lots[roomData.currentLotIndex] || roomData.lots[0];
+      if (!lot) return;
+
+      const curBid = roomData.currentBid || 0;
+      const isWinning = lot.status !== 'sold' && (roomData.leaderId === me.id || roomData.leaderCoId === me.id);
+
+      document.getElementById('player-my-avatar').textContent = me.avatar;
+      document.getElementById('player-my-name').textContent = me.name;
+      document.getElementById('player-room-badge').textContent = `SALA ${roomData.roomCode} • AO VIVO`;
+      document.getElementById('player-my-balance').textContent = formatBRL(me.balance);
+      document.getElementById('player-my-wins').textContent = `🏆 ${me.wins || 0}`;
+
+      document.getElementById('player-lot-num').textContent = `Lote ${roomData.currentLotIndex + 1} de ${roomData.lots.length}`;
+      document.getElementById('player-clue-text').textContent = `"${lot.clue}"`;
+
+      const revCard = document.getElementById('player-revealed-card');
+      if (lot.revealed) {
+        revCard.classList.remove('hidden');
+        document.getElementById('player-revealed-badge').textContent = lot.type === 'prank' ? '😂 PEGADINHA REVELADA!' : '🎁 PRÊMIO REVELADO!';
+        document.getElementById('player-revealed-item').textContent = lot.secretItem;
+      } else {
+        revCard.classList.add('hidden');
+      }
+
+      // Status Banner
+      const statusEl = document.getElementById('player-status-banner');
+      if (lot.status === 'sold') {
+        statusEl.className = 'sold';
+        statusEl.textContent = `🔨 VENDIDO para ${lot.winnerName} por ${formatBRL(lot.soldPrice)}!`;
+      } else if (isWinning) {
+        statusEl.className = 'winning';
+        statusEl.textContent = `👑 VOCÊ ESTÁ GANHANDO! — ${formatBRL(curBid)}`;
+      } else if (roomData.leaderId && curBid > 0) {
+        statusEl.className = 'losing';
+        statusEl.textContent = `Líder: ${roomData.leaderName} — ${formatBRL(curBid)}`;
+      } else {
+        statusEl.className = 'idle';
+        statusEl.textContent = 'Nenhum lance ainda — dê o primeiro!';
+      }
+
+      // Botões Rápidos (+1, +2, +5, +10, +15, +20)
+      const canBid = lot.status !== 'sold' && roomData.biddingOpen && !isWinning;
+      document.querySelectorAll('#player-quick-grid .p-bid-btn').forEach(btn => {
+        const inc = Number(btn.dataset.inc);
+        const target = curBid + inc;
+        btn.querySelector('.p-bid-target').textContent = `ir p/ ${formatBRL(target)}`;
+        btn.disabled = !canBid || target > me.balance;
+      });
+
+      document.getElementById('btn-player-custom').disabled = !canBid || me.balance <= curBid;
+      document.getElementById('btn-player-allin').disabled = !canBid || me.balance <= curBid;
+      document.getElementById('player-custom-input').disabled = !canBid;
+    }
+
+    /***************************************************************************
+     * 10. MODAIS DO LEILOEIRO (LANCE MANUAL, QR CODE, CONFIG, IMPRESSÃO)
+     ***************************************************************************/
+    function openManualBidModal(playerId) {
+      if (!roomData) return;
+      const p = roomData.players?.[playerId];
+      if (!p) return;
+      activeManualBidPlayerId = playerId;
+
+      document.getElementById('bid-modal-title').textContent = `Lance de ${p.avatar} ${p.name}`;
+      document.getElementById('bid-modal-bal').textContent = formatBRL(p.balance);
+      document.getElementById('bid-modal-cur').textContent = formatBRL(roomData.currentBid || 0);
+
+      const sel = document.getElementById('bid-consorcio-select');
+      sel.innerHTML = '<option value="">Não, lance individual</option>';
+      Object.values(roomData.players || {}).forEach(other => {
+        if (other.id !== playerId && other.balance > 0) {
+          const opt = document.createElement('option');
+          opt.value = other.id;
+          opt.textContent = `${other.avatar} ${other.name} (${formatBRL(other.balance)})`;
+          sel.appendChild(opt);
+        }
+      });
+
+      const input = document.getElementById('bid-modal-input');
+      input.value = roomData.currentBid > 0 ? roomData.currentBid : '';
+      document.getElementById('bid-modal-error').textContent = '';
+      document.getElementById('modal-bid').classList.remove('hidden');
+      setTimeout(() => { input.focus(); input.select(); }, 40);
+    }
+
+    function getInviteUrl() {
+      const url = new URL(window.location.href);
+      url.search = `?sala=${roomData.roomCode}`;
+      url.hash = '';
+      return url.toString();
+    }
+
+    function openQrModal() {
+      if (!roomData) return;
+      document.getElementById('qr-room-code').textContent = roomData.roomCode;
+      document.getElementById('qr-host-pin').textContent = currentHostPin || '----';
+      const container = document.getElementById('qr-container');
+      container.innerHTML = '';
+      const inviteUrl = getInviteUrl();
+
+      if (typeof QRCode !== 'undefined') {
+        new QRCode(container, { text: inviteUrl, width: 196, height: 196, colorDark: '#070B19', colorLight: '#FFFFFF' });
+      } else {
+        container.innerHTML = `<div style="color:#070B19; font-weight:900; padding:16px;">Código: ${escapeHtml(roomData.roomCode)}</div>`;
+      }
+      document.getElementById('modal-qr').classList.remove('hidden');
+    }
+
+    function renderConfigPlayers() {
+      const pList = document.getElementById('cfg-players-list');
+      pList.innerHTML = '';
+      const list = Object.values(roomData?.players || {}).sort((a, b) => (a.joinedAt || 0) - (b.joinedAt || 0));
+
+      if (list.length === 0) {
+        pList.innerHTML = `<div style="color:var(--text-muted); font-size:0.84rem; text-align:center; padding:16px;">Nenhum participante entrou ainda.</div>`;
+        return;
+      }
+
+      list.forEach(p => {
+        const row = document.createElement('div');
+        row.className = 'cfg-row';
+        row.style.flexDirection = 'row';
+        row.style.alignItems = 'center';
+        row.style.justifyContent = 'space-between';
+        row.style.gap = '8px';
+        row.style.flexWrap = 'wrap';
+        row.innerHTML = `
+          <div style="display:flex; align-items:center; gap:6px; flex:1; min-width:160px;">
+            <span style="font-size:1.15rem;">${escapeHtml(p.avatar)}</span>
+            <input type="text" maxlength="24" class="input-dark cfg-p-name" data-pid="${escapeHtml(p.id)}" value="${escapeHtml(p.name)}" style="padding:5px 8px; font-size:0.84rem;" />
+            <small style="color:var(--text-muted); white-space:nowrap;">${p.type === 'phone' ? 'Celular' : 'Manual'}</small>
+          </div>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <input type="number" min="0" step="1" class="input-dark cfg-p-bal" data-pid="${escapeHtml(p.id)}" value="${escapeHtml(p.balance)}" style="width:86px; padding:5px 8px; font-family:var(--font-mono);" />
+            <button type="button" class="btn-secondary-dark cfg-p-del" data-pid="${escapeHtml(p.id)}" style="padding:5px 8px; border-color:#FB7185; color:#FDA4AF;" title="Remover participante">🗑️</button>
+          </div>
+        `;
+        pList.appendChild(row);
+      });
+
+      pList.querySelectorAll('.cfg-p-name').forEach(el => {
+        el.addEventListener('change', async (e) => {
+          const pid = e.target.dataset.pid;
+          const name = e.target.value.trim();
+          if (!name) return;
+          const res = await hostAction('update_player', { playerId: pid, name });
+          if (res) showToast('Nome atualizado!', 'success');
+        });
+      });
+
+      pList.querySelectorAll('.cfg-p-bal').forEach(el => {
+        el.addEventListener('change', async (e) => {
+          const pid = e.target.dataset.pid;
+          const balance = Math.max(0, Math.floor(Number(e.target.value) || 0));
+          const res = await hostAction('update_player', { playerId: pid, balance });
+          if (res) showToast(`Saldo atualizado para ${formatBRL(balance)}.`, 'success');
+        });
+      });
+
+      pList.querySelectorAll('.cfg-p-del').forEach(el => {
+        el.addEventListener('click', async (e) => {
+          const pid = e.currentTarget.dataset.pid;
+          const res = await hostAction('remove_player', { playerId: pid });
+          if (res) {
+            showToast('Participante removido.', 'info');
+            renderConfigPlayers();
+          }
+        });
+      });
+    }
+
+    function syncDraftLotsFromDom() {
+      const next = draftLots.map((l, idx) => {
+        const typeEl = document.querySelector(`.cfg-l-type[data-idx="${idx}"]`);
+        const itemEl = document.querySelector(`.cfg-l-item[data-idx="${idx}"]`);
+        const clueEl = document.querySelector(`.cfg-l-clue[data-idx="${idx}"]`);
+        return {
+          ...l,
+          type: typeEl ? typeEl.value : l.type,
+          secretItem: itemEl ? itemEl.value : l.secretItem,
+          clue: clueEl ? clueEl.value : l.clue
+        };
+      });
+      draftLots = next;
+    }
+
+    function renderConfigLots() {
+      document.getElementById('cfg-lots-count').textContent = String(draftLots.length);
+      const lList = document.getElementById('cfg-lots-list');
+      lList.innerHTML = '';
+
+      draftLots.forEach((l, idx) => {
+        const div = document.createElement('div');
+        div.className = 'cfg-row';
+        const canDelete = draftLots.length > 1;
+        div.innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <strong style="color:var(--gold-light); font-size:0.8rem;">LOTE ${String(idx + 1).padStart(2, '0')}</strong>
+            <div style="display:flex; gap:6px; align-items:center;">
+              <select class="input-dark cfg-l-type" data-idx="${idx}" style="width:auto; padding:4px 8px; font-size:0.78rem;">
+                <option value="good" ${l.type === 'good' ? 'selected' : ''}>🎁 Prêmio Bom</option>
+                <option value="prank" ${l.type === 'prank' ? 'selected' : ''}>😂 Pegadinha</option>
+              </select>
+              <button type="button" class="btn-secondary-dark cfg-l-del" data-idx="${idx}" ${canDelete ? '' : 'disabled'} style="padding:4px 8px; border-color:#FB7185; color:#FDA4AF;" title="${canDelete ? 'Excluir lote' : 'Mínimo de 1 lote'}">🗑️</button>
+            </div>
+          </div>
+          <input type="text" class="input-dark cfg-l-item" data-idx="${idx}" value="${escapeHtml(l.secretItem)}" placeholder="Nome secreto do item" />
+          <textarea rows="2" class="input-dark cfg-l-clue" data-idx="${idx}" placeholder="Pista do leiloeiro">${escapeHtml(l.clue)}</textarea>
+        `;
+        lList.appendChild(div);
+      });
+
+      lList.querySelectorAll('.cfg-l-del').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          syncDraftLotsFromDom();
+          if (draftLots.length <= 1) {
+            showToast('A sala precisa ter pelo menos 1 lote.', 'warn');
+            return;
+          }
+          const idx = Number(e.currentTarget.dataset.idx);
+          draftLots.splice(idx, 1);
+          renderConfigLots();
+          showToast('Lote removido do rascunho. Clique em Salvar Lotes para confirmar.', 'info');
+        });
+      });
+    }
+
+    function renderConfigModal() {
+      if (!roomData) return;
+      draftLots = (secretLots && secretLots.length ? secretLots : roomData.lots).map(l => ({ ...l }));
+      renderConfigPlayers();
+      renderConfigLots();
+    }
+
+    function renderPrintModal() {
+      const what = document.getElementById('print-what').value;
+      const kit = document.getElementById('print-bill-kit').value;
+      const pSize = document.getElementById('print-paddle-size').value;
+
+      document.getElementById('print-bills-section').classList.toggle('hidden', what === 'paddles');
+      document.getElementById('print-paddles-section').classList.toggle('hidden', what === 'bills');
+      document.getElementById('print-bills-section').classList.toggle('print-break-after', what === 'both');
+
+      const smallBills = [
+        { val: 1, bg: '#F1F5F9', c: '#0F172A' }, { val: 2, bg: '#E0F2FE', c: '#0C4A6E' },
+        { val: 5, bg: '#F3E8FF', c: '#581C87' }, { val: 10, bg: '#FFE4E6', c: '#881337' },
+        { val: 20, bg: '#FEF3C7', c: '#78350F' }, { val: 50, bg: '#D1FAE5', c: '#064E3B' }
+      ];
+      const highBills = [
+        { val: 50, bg: '#FEF3C7', c: '#78350F' }, { val: 100, bg: '#D1FAE5', c: '#064E3B' },
+        { val: 200, bg: '#E0F2FE', c: '#0C4A6E' }, { val: 500, bg: '#F3E8FF', c: '#581C87' }
+      ];
+
+      const bGrid = document.getElementById('print-bills-grid');
+      bGrid.innerHTML = '';
+      (kit === 'small' ? smallBills : highBills).forEach(b => {
+        for (let i = 0; i < 2; i++) {
+          const d = document.createElement('div');
+          d.className = 'bill-item';
+          d.style.background = b.bg;
+          d.style.color = b.c;
+          d.innerHTML = `
+            <div style="display:flex; justify-content:space-between; font-size:0.68rem; font-weight:800;"><span>FESTA REAL • 2027</span><span>BANCO DA FAMÍLIA</span></div>
+            <div style="font-family:var(--font-serif); font-size:2rem; font-weight:900; text-align:center;">R$ ${b.val}</div>
+            <div style="display:flex; justify-content:space-between; font-size:0.68rem; font-weight:800;"><span>LEILÃO ÀS CEGAS</span><span>🥂 FELIZ 2027</span></div>
+          `;
+          bGrid.appendChild(d);
+        }
+      });
+
+      const pGrid = document.getElementById('print-paddles-grid');
+      pGrid.className = pSize === '2' ? 'paddles-print-grid-2' : 'paddles-print-grid-4';
+      pGrid.innerHTML = '';
+      for (let i = 1; i <= 12; i++) {
+        const num = String(i).padStart(2, '0');
+        const d = document.createElement('div');
+        d.className = `paddle-print-item size-${pSize}`;
+        d.innerHTML = `
+          <div style="font-size:0.75rem; font-weight:900; color:#B45309; letter-spacing:0.15em;">LEILÃO ÀS CEGAS • 2027</div>
+          <div style="font-size:${pSize === '2' ? '7rem' : '4.2rem'}; font-weight:900; color:#0F172A; line-height:1.1;">#${num}</div>
+          <div style="font-size:1rem; font-weight:700; color:#475569;">_____________________</div>
+        `;
+        pGrid.appendChild(d);
+      }
+    }
+
+    /***************************************************************************
+     * 11. EVENTOS DE INTERFACE
+     ***************************************************************************/
+    // Lobby
+    document.querySelectorAll('#lobby-emoji-picker .emoji-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#lobby-emoji-picker .emoji-btn').forEach(b => b.classList.remove('selected'));
+        btn.classList.add('selected');
+        selectedAvatar = btn.dataset.emoji;
+      });
+    });
+
+    document.getElementById('btn-create-room').addEventListener('click', createNewRoom);
+    document.getElementById('btn-rejoin-host').addEventListener('click', () => rejoinAsHost());
+    document.getElementById('btn-join-player').addEventListener('click', () => joinAsPlayer());
+    document.getElementById('host-rejoin-pin').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); rejoinAsHost(); }
+    });
+    document.getElementById('join-player-name').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); joinAsPlayer(); }
+    });
+
+    // Host Topbar & Controles
+    document.getElementById('btn-open-qr').addEventListener('click', openQrModal);
+    document.getElementById('btn-toggle-pin').addEventListener('click', () => {
+      showPinInTopbar = !showPinInTopbar;
+      document.getElementById('host-pin-label').textContent = showPinInTopbar ? (currentHostPin || '----') : '••••';
+    });
+    document.getElementById('btn-close-qr').addEventListener('click', () => document.getElementById('modal-qr').classList.add('hidden'));
+    document.getElementById('btn-copy-invite').addEventListener('click', async () => {
+      if (!roomData) return;
+      const inviteUrl = getInviteUrl();
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(inviteUrl);
+        } else {
+          throw new Error('Clipboard indisponível');
+        }
+        showToast('📋 Link copiado! Cole no WhatsApp da família.', 'success');
+      } catch {
+        const ta = document.createElement('textarea');
+        ta.value = inviteUrl;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('📋 Link copiado! Cole no WhatsApp da família.', 'success');
+        } catch {
+          showToast('Não foi possível copiar automaticamente. Envie o código: ' + roomData.roomCode, 'warn');
+        }
+        ta.remove();
+      }
+    });
+
+    document.getElementById('btn-t30').addEventListener('click', () => setHostTimer(30, true));
+    document.getElementById('btn-t60').addEventListener('click', () => setHostTimer(60, true));
+    document.getElementById('btn-t-toggle').addEventListener('click', toggleHostTimer);
+    document.getElementById('btn-t-reset').addEventListener('click', () => setHostTimer(roomData?.timerDuration || 30, false));
+    document.getElementById('btn-t-antisnipe').addEventListener('click', async () => {
+      const res = await hostAction('toggle_antisnipe');
+      if (res) {
+        const on = Boolean(mapRoomRow(res.room).antiSniping);
+        showToast(on ? '⏱️ Prorrogação +5s ativada!' : 'Prorrogação +5s desativada.');
+      }
+    });
+
+    document.getElementById('btn-sound').addEventListener('click', () => {
+      soundEnabled = !soundEnabled;
+      document.getElementById('btn-sound').textContent = soundEnabled ? '🔊' : '🔇';
+    });
+
+    document.getElementById('btn-prev-lot').addEventListener('click', () => changeLot(roomData.currentLotIndex - 1));
+    document.getElementById('btn-next-lot').addEventListener('click', () => changeLot(roomData.currentLotIndex + 1));
+    document.getElementById('btn-host-reveal').addEventListener('click', toggleRevealLot);
+    document.getElementById('btn-host-sold').addEventListener('click', sellCurrentLot);
+    document.getElementById('btn-host-next-lot').addEventListener('click', () => changeLot(roomData.currentLotIndex + 1));
+    document.getElementById('btn-host-exit').addEventListener('click', () => leaveRoom(true));
+    document.getElementById('btn-player-exit').addEventListener('click', () => leaveRoom(true));
+
+    // Abas Mobile Host
+    document.querySelectorAll('#host-mobile-tabs .mob-tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#host-mobile-tabs .mob-tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.querySelectorAll('.host-pane').forEach(p => p.classList.remove('active-pane'));
+        document.getElementById(btn.dataset.pane).classList.add('active-pane');
+      });
+    });
+
+    // Placa Manual (Modo Híbrido)
+    document.getElementById('btn-add-manual-player').addEventListener('click', () => {
+      document.getElementById('manual-player-name').value = '';
+      document.getElementById('modal-manual-player').classList.remove('hidden');
+      setTimeout(() => document.getElementById('manual-player-name').focus(), 40);
+    });
+    document.getElementById('btn-close-manual').addEventListener('click', () => document.getElementById('modal-manual-player').classList.add('hidden'));
+    document.getElementById('btn-cancel-manual').addEventListener('click', () => document.getElementById('modal-manual-player').classList.add('hidden'));
+    document.getElementById('btn-save-manual').addEventListener('click', async () => {
+      const name = document.getElementById('manual-player-name').value.trim();
+      if (!name || !roomData) return;
+      const res = await hostAction('add_manual_player', { name });
+      if (res) {
+        document.getElementById('modal-manual-player').classList.add('hidden');
+        showToast(`🏷️ ${name} adicionado(a) à sala!`, 'success');
+      }
+    });
+    document.getElementById('manual-player-name').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); document.getElementById('btn-save-manual').click(); }
+    });
+
+    // Modal Lance Manual (do leiloeiro — envia PIN)
+    document.getElementById('btn-close-bid').addEventListener('click', () => document.getElementById('modal-bid').classList.add('hidden'));
+    document.getElementById('btn-cancel-bid').addEventListener('click', () => document.getElementById('modal-bid').classList.add('hidden'));
+    document.querySelectorAll('#modal-bid [data-add]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const inp = document.getElementById('bid-modal-input');
+        inp.value = (Math.floor(Number(inp.value) || 0)) + Number(btn.dataset.add);
+      });
+    });
+    document.getElementById('btn-bid-allin').addEventListener('click', () => {
+      const p1 = roomData?.players?.[activeManualBidPlayerId];
+      const coId = document.getElementById('bid-consorcio-select').value || null;
+      const p2 = coId ? roomData?.players?.[coId] : null;
+      if (p1) document.getElementById('bid-modal-input').value = p1.balance + (p2 ? p2.balance : 0);
+    });
+    document.getElementById('btn-bid-reset').addEventListener('click', () => {
+      document.getElementById('bid-modal-input').value = roomData?.currentBid || '';
+    });
+    document.getElementById('btn-confirm-bid').addEventListener('click', async () => {
+      const val = Number(document.getElementById('bid-modal-input').value);
+      const coId = document.getElementById('bid-consorcio-select').value || null;
+      const ok = await placeBidAtomic(activeManualBidPlayerId, val, coId, true);
+      if (ok) document.getElementById('modal-bid').classList.add('hidden');
+    });
+    document.getElementById('bid-modal-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); document.getElementById('btn-confirm-bid').click(); }
+    });
+
+    // Lances do Participante no Celular
+    document.querySelectorAll('#player-quick-grid .p-bid-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (!roomData) return;
+        const target = (roomData.currentBid || 0) + Number(btn.dataset.inc);
+        placeBidAtomic(currentPlayerId, target, null, false);
+      });
+    });
+    document.getElementById('btn-player-custom').addEventListener('click', () => {
+      const val = Number(document.getElementById('player-custom-input').value);
+      placeBidAtomic(currentPlayerId, val, null, false).then(ok => {
+        if (ok) document.getElementById('player-custom-input').value = '';
+      });
+    });
+    document.getElementById('player-custom-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); document.getElementById('btn-player-custom').click(); }
+    });
+    document.getElementById('btn-player-allin').addEventListener('click', () => {
+      if (!roomData) return;
+      const me = roomData.players?.[currentPlayerId];
+      if (me) placeBidAtomic(currentPlayerId, me.balance, null, false);
+    });
+
+    // Modal Config
+    document.getElementById('btn-open-config').addEventListener('click', () => {
+      renderConfigModal();
+      document.getElementById('modal-config').classList.remove('hidden');
+    });
+    document.getElementById('btn-close-config').addEventListener('click', () => {
+      document.getElementById('modal-config').classList.add('hidden');
+      document.getElementById('btn-reset-confirm').classList.add('hidden');
+    });
+    document.querySelectorAll('.cfg-tab').forEach(t => {
+      t.addEventListener('click', () => {
+        document.querySelectorAll('.cfg-tab').forEach(x => x.classList.remove('active'));
+        t.classList.add('active');
+        document.querySelectorAll('.cfg-panel').forEach(p => p.classList.add('hidden'));
+        document.getElementById(t.dataset.tab).classList.remove('hidden');
+      });
+    });
+    document.querySelectorAll('.cfg-bal-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const bal = Number(btn.dataset.bal);
+        const res = await hostAction('set_starting_balance', { balance: bal });
+        if (res) showToast(`Saldo inicial padrão definido para ${formatBRL(bal)}.`, 'info');
+      });
+    });
+    document.getElementById('btn-reset-ask').addEventListener('click', () => {
+      document.getElementById('btn-reset-confirm').classList.remove('hidden');
+    });
+    document.getElementById('btn-reset-confirm').addEventListener('click', async () => {
+      const res = await hostAction('reset_auction');
+      if (res) {
+        const bal = mapRoomRow(res.room).startingBalance;
+        document.getElementById('btn-reset-confirm').classList.add('hidden');
+        document.getElementById('modal-config').classList.add('hidden');
+        showToast(`🔄 Leilão resetado com ${formatBRL(bal)} para todos!`, 'success');
+      }
+    });
+    document.getElementById('btn-cfg-add-lot').addEventListener('click', () => {
+      syncDraftLotsFromDom();
+      draftLots.push({
+        id: Date.now(),
+        secretItem: 'Novo Prêmio Surpresa',
+        type: 'good',
+        clue: 'Escreva uma pista criativa!',
+        revealed: false,
+        status: 'pending',
+        soldPrice: 0,
+        winnerName: ''
+      });
+      renderConfigLots();
+    });
+    document.getElementById('btn-cfg-save-lots').addEventListener('click', async () => {
+      syncDraftLotsFromDom();
+      if (draftLots.length < 1) {
+        showToast('A sala precisa ter pelo menos 1 lote.', 'warn');
+        return;
+      }
+      const res = await hostAction('save_lots', { lots: draftLots });
+      if (res) {
+        draftLots = (secretLots || []).map(l => ({ ...l }));
+        renderConfigLots();
+        showToast('💾 Lotes salvos para toda a sala!', 'success');
+      }
+    });
+
+    // Modal Impressão
+    document.getElementById('btn-open-print').addEventListener('click', () => {
+      renderPrintModal();
+      document.getElementById('modal-print').classList.remove('hidden');
+    });
+    document.getElementById('btn-close-print').addEventListener('click', () => document.getElementById('modal-print').classList.add('hidden'));
+    ['print-what', 'print-bill-kit', 'print-paddle-size'].forEach(id => {
+      document.getElementById(id).addEventListener('change', renderPrintModal);
+    });
+    document.getElementById('btn-do-print').addEventListener('click', () => window.print());
+
+    /***************************************************************************
+     * 12. INICIALIZAÇÃO (?sala=XXXX + RECONEXÃO AUTOMÁTICA)
+     ***************************************************************************/
+    window.addEventListener('DOMContentLoaded', async () => {
+      const ok = initSupabase();
+      if (!ok) return;
+
+      const params = new URLSearchParams(window.location.search);
+      const salaParam = (params.get('sala') || '').trim().slice(0, 4);
+      const saved = loadSession();
+
+      if (salaParam) {
+        document.getElementById('join-room-code').value = salaParam;
+      }
+
+      // Se a URL traz ?sala=XXXX diferente da sessão salva, prioriza entrar nessa nova sala
+      if (salaParam && (!saved || saved.roomCode !== salaParam)) {
+        setTimeout(() => document.getElementById('join-player-name').focus(), 200);
+        return;
+      }
+
+      // Caso contrário, tenta reconectar automaticamente na sessão salva
+      if (saved && saved.roomCode) {
+        if (saved.role === 'host' && saved.hostPin) {
+          const restored = await rejoinAsHost(saved.roomCode, saved.hostPin, true);
+          if (restored) {
+            showToast(`📺 Reconectado automaticamente à Sala ${saved.roomCode}!`, 'success');
+            return;
+          }
+          clearSession();
+        } else if (saved.role === 'player' && saved.playerName) {
+          const restored = await joinAsPlayer({
+            code: saved.roomCode,
+            name: saved.playerName,
+            avatar: saved.avatar || '🥂',
+            silentFail: true
+          });
+          if (restored) {
+            showToast(`🥂 Bem-vindo(a) de volta à Sala ${saved.roomCode}!`, 'success');
+            return;
+          }
+          clearSession();
+        }
+      }
+
+      if (salaParam) {
+        setTimeout(() => document.getElementById('join-player-name').focus(), 200);
+      }
+    });
+  </script>
+</body>
+</html>

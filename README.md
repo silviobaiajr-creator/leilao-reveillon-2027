@@ -18,7 +18,7 @@ Aplicação web multiplayer em tempo real (arquivo único `index.html`) para jog
    - Use **+ Placa Manual** no topo da TV para cadastrar crianças, idosos ou duplas e lance clicando no card deles (com suporte a **Consórcio** para dividir o valor entre dois jogadores).
 
 ## Segurança e isolamento
-- Utiliza tabelas próprias com prefixo `leilao_` (`leilao_rooms` e `leilao_room_secrets`) no Supabase, sem tocar nas demais tabelas do projeto.
+- Utiliza um projeto **Supabase dedicado e exclusivo** (`Leilao-Reveillon-2027`), 100% independente do AutoGestorWeb.
 - Os itens secretos (`secretItem` e `type`) ficam em `leilao_room_secrets`, com RLS ativado e sem acesso direto via API pública. Os convidados só veem o conteúdo de um lote depois que o leiloeiro clicar em **Revelar**.
 - Ações administrativas (revelar, vender, desfazer, editar lotes/jogadores, resetar, lançar consórcio ou placa manual) exigem o **PIN do leiloeiro** validado no banco via `SECURITY DEFINER`.
 

@@ -417,8 +417,9 @@ a { color: inherit; text-decoration: none; }
 .brand-logo {
   font-family: var(--font-serif);
   font-weight: 900;
-  font-size: clamp(0.78rem, 1.2vw, 0.96rem);
-  background: linear-gradient(135deg, #FFFBEB, var(--gold));
+  font-size: clamp(0.84rem, 1.35vw, 1.06rem);
+  letter-spacing: 0.03em;
+  background: linear-gradient(135deg, #FFFBEB 0%, var(--gold-light) 45%, var(--gold) 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   white-space: nowrap;
@@ -692,7 +693,12 @@ a { color: inherit; text-decoration: none; }
 #host-leader-banner.idle { background: rgba(4, 7, 17, 0.78); border: 1.5px dashed rgba(245, 197, 66, 0.35); justify-content: center; text-align: center; }
 #host-leader-banner.leading { background: linear-gradient(135deg, rgba(245, 197, 66, 0.24) 0%, rgba(217, 119, 6, 0.24) 100%); border: 2px solid var(--gold); box-shadow: 0 0 24px rgba(245, 197, 66, 0.28); }
 #host-leader-banner.expired { background: linear-gradient(135deg, rgba(244, 63, 94, 0.28) 0%, rgba(217, 119, 6, 0.24) 100%); border: 2px solid var(--rose); box-shadow: 0 0 24px rgba(244, 63, 94, 0.35); }
-#host-leader-banner.sold { background: linear-gradient(135deg, rgba(16, 185, 129, 0.28) 0%, rgba(245, 197, 66, 0.2) 100%); border: 2px solid var(--emerald); box-shadow: 0 0 24px rgba(16, 185, 129, 0.28); }
+#host-leader-banner.sold {
+  background: linear-gradient(135deg, #064E3B 0%, #065F46 52%, #78350F 100%);
+  border: 2.5px solid var(--gold);
+  box-shadow: 0 0 26px rgba(245, 197, 66, 0.34);
+  padding: 12px 16px;
+}
 #host-leader-banner.flash-bid { animation: flashBid 0.55s ease; }
 
 .leader-meta { display: flex; flex-direction: column; min-width: 0; }
@@ -796,28 +802,53 @@ a { color: inherit; text-decoration: none; }
 }
 
 /* =========================================================================
-   TELA DA TV / TELÃO (tv.html)
+   TELA DA TV / TELÃO (tv.html) — DESTAQUE FAMÍLIA BAIA & GANHADOR
    ========================================================================= */
 #tv-topbar {
-  height: 54px;
-  min-height: 54px;
-  max-height: 54px;
-  background: rgba(4, 7, 17, 0.92);
-  border-bottom: 1.5px solid var(--border-gold);
-  padding: 0 20px;
+  height: 76px;
+  min-height: 76px;
+  max-height: 76px;
+  background: linear-gradient(90deg, #040711 0%, #0D1836 50%, #040711 100%);
+  border-bottom: 2.5px solid var(--gold);
+  padding: 0 22px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
   z-index: 20;
+}
+
+.tv-topbar-side {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.tv-brand-hero {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  min-width: 0;
+  padding: 0 12px;
+}
+
+.tv-brand-star {
+  color: var(--gold);
+  font-size: 1.55rem;
+  font-size: clamp(1.2rem, 2.5vh, 1.8rem);
+  margin: 0 10px;
+  flex-shrink: 0;
 }
 
 .tv-brand {
   font-family: var(--font-serif);
   font-weight: 900;
-  font-size: 1.2rem;
-  font-size: clamp(0.95rem, 2vw, 1.35rem);
-  background: linear-gradient(135deg, #FFFBEB 0%, var(--gold) 60%, var(--gold-dark) 100%);
+  font-size: 2.05rem;
+  font-size: clamp(1.4rem, 3.35vh, 2.45rem);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #FEF08A;
+  background: linear-gradient(180deg, #FFFFFF 0%, #FEF08A 45%, #F5C542 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   white-space: nowrap;
@@ -825,17 +856,31 @@ a { color: inherit; text-decoration: none; }
   text-overflow: ellipsis;
 }
 
+.tv-year-pill {
+  margin-left: 12px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(245, 197, 66, 0.22);
+  border: 1.5px solid var(--gold);
+  color: #FEF08A;
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
 .tv-room-badge {
   display: inline-flex;
   align-items: center;
-  padding: 5px 14px;
+  padding: 7px 16px;
   border-radius: 999px;
-  background: rgba(245, 197, 66, 0.16);
-  border: 1.5px solid var(--gold);
-  color: var(--gold-light);
+  background: rgba(245, 197, 66, 0.18);
+  border: 2px solid var(--gold);
+  color: #FEF08A;
   font-family: var(--font-mono);
-  font-size: 0.95rem;
-  font-size: clamp(0.84rem, 1.5vw, 1.05rem);
+  font-size: 1.05rem;
+  font-size: clamp(0.9rem, 1.65vw, 1.18rem);
   font-weight: 900;
   letter-spacing: 0.08em;
   white-space: nowrap;
@@ -899,7 +944,20 @@ a { color: inherit; text-decoration: none; }
 #tv-reveal-emoji { font-size: 4.6rem; font-size: clamp(3.2rem, 10vh, 6rem); line-height: 1; }
 #tv-reveal-title { font-family: var(--font-serif); font-weight: 900; font-size: 2rem; font-size: clamp(1.35rem, 3.8vh, 2.6rem); color: #FFFFFF; line-height: 1.18; }
 
-.tv-clue-card { width: 100%; background: rgba(4, 7, 17, 0.88); border: 1.5px solid rgba(245, 197, 66, 0.38); border-radius: 20px; padding: 20px 24px; padding: clamp(14px, 2.6vh, 28px) clamp(16px, 2.5vw, 30px); }
+#tv-stage-winner {
+  width: 100%;
+  padding: 10px 16px;
+  border-radius: 14px;
+  background: linear-gradient(90deg, rgba(6, 78, 59, 0.92), rgba(120, 53, 15, 0.88));
+  border: 2px solid var(--gold);
+  color: #FEF08A;
+  font-size: 1.15rem;
+  font-size: clamp(0.95rem, 2.1vh, 1.35rem);
+  font-weight: 900;
+  letter-spacing: 0.03em;
+}
+
+.tv-clue-card { width: 100%; background: rgba(4, 7, 17, 0.88); border: 1.5px solid rgba(245, 197, 66, 0.38); border-radius: 20px; padding: 18px 22px; padding: clamp(12px, 2.2vh, 24px) clamp(16px, 2.5vw, 28px); }
 .tv-clue-label { font-size: 0.78rem; font-size: clamp(0.68rem, 1.4vh, 0.86rem); font-weight: 900; letter-spacing: 0.22em; text-transform: uppercase; color: var(--gold); margin-bottom: 8px; }
 #tv-clue-text { font-family: var(--font-serif); font-style: italic; font-size: 1.65rem; font-size: clamp(1.15rem, 3.1vh, 2.15rem); line-height: 1.38; color: #FFFFFF; }
 
@@ -927,6 +985,18 @@ a { color: inherit; text-decoration: none; }
 #tv-timer-display { font-family: var(--font-mono); font-size: 3.4rem; font-size: clamp(2.4rem, 6.8vh, 4.4rem); font-weight: 900; color: var(--gold-light); line-height: 1; letter-spacing: 0.04em; }
 #tv-timer-display.urgent { color: #FDA4AF; animation: pulseUrgent 0.55s ease-in-out infinite; }
 
+#tv-timer-card.sold-compact {
+  padding: 10px 18px;
+  background: rgba(6, 78, 59, 0.42);
+  border-color: rgba(52, 211, 153, 0.65);
+}
+#tv-timer-card.sold-compact #tv-timer-display {
+  font-size: 1.35rem;
+  font-size: clamp(1.05rem, 2.2vh, 1.5rem);
+  color: #6EE7B7;
+  letter-spacing: 0.08em;
+}
+
 #tv-leader-card {
   border-radius: 22px;
   padding: 22px 24px;
@@ -934,21 +1004,79 @@ a { color: inherit; text-decoration: none; }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-height: 118px;
-  min-height: clamp(92px, 16vh, 146px);
+  min-height: 124px;
+  min-height: clamp(96px, 17vh, 152px);
   margin-bottom: 14px;
   flex-shrink: 0;
-  transition: all 0.25s ease;
+  transition: transform 0.22s ease, border-color 0.22s ease;
 }
 #tv-leader-card.idle { background: rgba(4, 7, 17, 0.72); border: 2px dashed rgba(245, 197, 66, 0.35); justify-content: center; text-align: center; }
-#tv-leader-card.leading { background: linear-gradient(135deg, rgba(245, 197, 66, 0.26) 0%, rgba(217, 119, 6, 0.28) 100%); border: 2.5px solid var(--gold); box-shadow: 0 0 36px rgba(245, 197, 66, 0.32); }
-#tv-leader-card.expired { background: linear-gradient(135deg, rgba(244, 63, 94, 0.28) 0%, rgba(217, 119, 6, 0.24) 100%); border: 2.5px solid var(--rose); box-shadow: 0 0 36px rgba(244, 63, 94, 0.42); }
-#tv-leader-card.sold { background: linear-gradient(135deg, rgba(16, 185, 129, 0.32) 0%, rgba(245, 197, 66, 0.2) 100%); border: 2.5px solid var(--emerald); box-shadow: 0 0 36px rgba(16, 185, 129, 0.36); }
+#tv-leader-card.leading { background: linear-gradient(135deg, rgba(245, 197, 66, 0.3) 0%, rgba(180, 83, 9, 0.34) 100%); border: 3px solid var(--gold); box-shadow: 0 0 36px rgba(245, 197, 66, 0.32); }
+#tv-leader-card.expired { background: linear-gradient(135deg, rgba(244, 63, 94, 0.32) 0%, rgba(180, 83, 9, 0.28) 100%); border: 3px solid var(--rose); box-shadow: 0 0 36px rgba(244, 63, 94, 0.42); }
+#tv-leader-card.sold {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 22px 26px;
+  padding: clamp(16px, 2.8vh, 28px) clamp(18px, 2.6vw, 32px);
+  min-height: 196px;
+  min-height: clamp(168px, 28vh, 248px);
+  background: linear-gradient(135deg, #064E3B 0%, #065F46 48%, #78350F 100%);
+  border: 3.5px solid #F5C542;
+  box-shadow: 0 0 40px rgba(245, 197, 66, 0.38);
+}
 #tv-leader-card.flash-bid { animation: flashBid 0.6s ease; }
 
-.tv-leader-kicker { font-size: 0.82rem; font-size: clamp(0.72rem, 1.5vh, 0.92rem); font-weight: 900; letter-spacing: 0.16em; text-transform: uppercase; color: var(--gold-light); display: inline-flex; align-items: center; margin-bottom: 4px; }
-.tv-leader-name { font-size: 1.9rem; font-size: clamp(1.3rem, 3.6vh, 2.5rem); font-weight: 900; color: #FFFFFF; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tv-leader-amount { font-family: var(--font-mono); font-size: 3rem; font-size: clamp(2.1rem, 5.8vh, 3.9rem); font-weight: 900; color: var(--gold-light); line-height: 1; flex-shrink: 0; margin-left: 14px; }
+.tv-winner-ribbon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 18px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #FEF08A 0%, #F5C542 60%, #D97706 100%);
+  color: #070B19;
+  font-size: 0.92rem;
+  font-size: clamp(0.78rem, 1.7vh, 1.08rem);
+  font-weight: 900;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+}
+
+.tv-winner-hero-name {
+  font-family: var(--font-serif);
+  font-size: 3.05rem;
+  font-size: clamp(2.1rem, 5.6vh, 4.1rem);
+  font-weight: 900;
+  color: #FFFFFF;
+  line-height: 1.12;
+  margin-bottom: 10px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tv-winner-price-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 22px;
+  border-radius: 14px;
+  background: rgba(4, 7, 17, 0.68);
+  border: 2px solid #34D399;
+  font-family: var(--font-mono);
+  font-size: 2.05rem;
+  font-size: clamp(1.5rem, 3.8vh, 2.65rem);
+  font-weight: 900;
+  color: #FEF08A;
+  line-height: 1.1;
+}
+
+.tv-leader-kicker { font-size: 0.84rem; font-size: clamp(0.74rem, 1.55vh, 0.95rem); font-weight: 900; letter-spacing: 0.16em; text-transform: uppercase; color: var(--gold-light); display: inline-flex; align-items: center; margin-bottom: 5px; }
+.tv-leader-name { font-size: 2.15rem; font-size: clamp(1.5rem, 4vh, 2.8rem); font-weight: 900; color: #FFFFFF; line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tv-leader-amount { font-family: var(--font-mono); font-size: 3.15rem; font-size: clamp(2.2rem, 6vh, 4.05rem); font-weight: 900; color: var(--gold-light); line-height: 1; flex-shrink: 0; margin-left: 14px; }
 
 #tv-bids-card { flex: 1; min-height: 0; background: rgba(4, 7, 17, 0.72); border: 1px solid var(--border-subtle); border-radius: 20px; padding: 16px 18px; padding: clamp(12px, 2vh, 18px) clamp(14px, 2vw, 22px); display: flex; flex-direction: column; overflow: hidden; }
 .tv-bids-title { font-size: 0.84rem; font-size: clamp(0.74rem, 1.5vh, 0.92rem); font-weight: 900; letter-spacing: 0.16em; text-transform: uppercase; color: #67E8F9; flex-shrink: 0; margin-bottom: 10px; }
@@ -1043,7 +1171,28 @@ a { color: inherit; text-decoration: none; }
 #player-status-banner.losing { background: rgba(245, 197, 66, 0.16); border: 1.5px solid var(--gold); color: var(--gold-light); }
 #player-status-banner.expired { background: rgba(244, 63, 94, 0.22); border: 1.5px solid var(--rose); color: #FECDD3; }
 #player-status-banner.idle { background: rgba(255, 255, 255, 0.06); border: 1px dashed var(--border-subtle); color: var(--text-muted); }
-#player-status-banner.sold { background: rgba(16, 185, 129, 0.2); border: 1.5px solid var(--emerald); color: #6EE7B7; }
+.player-family-bar {
+  text-align: center;
+  font-family: var(--font-serif);
+  font-weight: 900;
+  font-size: 0.92rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #FEF08A;
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: linear-gradient(90deg, rgba(245, 197, 66, 0.12), rgba(245, 197, 66, 0.26), rgba(245, 197, 66, 0.12));
+  border: 1px solid rgba(245, 197, 66, 0.45);
+  flex-shrink: 0;
+}
+
+#player-status-banner.sold {
+  background: linear-gradient(135deg, #064E3B 0%, #065F46 50%, #78350F 100%);
+  border: 2px solid var(--gold);
+  color: #FEF08A;
+  padding: 10px 12px;
+  font-size: clamp(0.92rem, 2.15vh, 1.12rem);
+}
 
 /* DESTAQUE PRINCIPAL DA TELA: Grade 2×4 (8 botões grandes) ocupando o espaço restante */
 .player-quick-grid {
@@ -1106,7 +1255,7 @@ a { color: inherit; text-decoration: none; }
 /* =========================================================================
    MODAIS, CONFETES, TOASTS & IMPRESSÃO A4
    ========================================================================= */
-.modal-backdrop { position: fixed; inset: 0; z-index: 40; background: rgba(3, 6, 16, 0.84); backdrop-filter: blur(5px); display: flex; align-items: center; justify-content: center; padding: 14px; }
+.modal-backdrop { position: fixed; top: 0; right: 0; bottom: 0; left: 0; inset: 0; z-index: 40; background: rgba(3, 6, 16, 0.84); backdrop-filter: blur(5px); display: flex; align-items: center; justify-content: center; padding: 14px; }
 .modal-card { background: #0F172A; border: 1.5px solid rgba(245, 197, 66, 0.45); border-radius: 20px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65); width: 100%; max-height: 92dvh; display: flex; flex-direction: column; overflow: hidden; animation: revealPop 0.2s ease-out forwards; }
 .modal-header { padding: 13px 18px; background: rgba(4, 7, 17, 0.85); border-bottom: 1px solid var(--border-subtle); display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-shrink: 0; }
 .modal-title { font-family: var(--font-serif); font-size: 1.12rem; font-weight: 900; color: var(--gold-light); }
@@ -1142,7 +1291,44 @@ a { color: inherit; text-decoration: none; }
 .paddle-print-item.size-4 { height: 220px; }
 .paddle-print-item.size-2 { height: 410px; }
 
-#confetti-canvas { position: fixed; inset: 0; pointer-events: none; z-index: 60; }
+#confetti-canvas { display: none; width: 100%; height: 100%; position: fixed; top: 0; right: 0; bottom: 0; left: 0; inset: 0; pointer-events: none; z-index: 60; }
+
+/* Modo leve anti-travamento para Smart TVs (LG webOS / Samsung Tizen) */
+body.tv-body {
+  background: #070B19;
+  background: linear-gradient(180deg, #0D1B3E 0%, #070B19 62%, #040711 100%);
+}
+.tv-body .tv-panel {
+  background: #0C1428;
+  box-shadow: none;
+}
+.tv-body .gift-svg-wrap {
+  animation: none;
+}
+.tv-body .gift-svg-wrap svg {
+  filter: none;
+}
+.tv-body #tv-timer-card.urgent,
+.tv-body #tv-leader-card.leading,
+.tv-body #tv-leader-card.expired,
+.tv-body #tv-leader-card.sold {
+  box-shadow: none;
+}
+.tv-body #tv-leader-card.flash-bid {
+  animation: tvFlashLite 0.38s ease-out;
+}
+.tv-body .tv-bid-row {
+  animation: none;
+}
+.tv-body .modal-backdrop {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: rgba(3, 6, 16, 0.94);
+}
+@keyframes tvFlashLite {
+  0% { transform: scale(1.025); }
+  100% { transform: scale(1); }
+}
 #toast-wrap { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 80; display: flex; flex-direction: column; gap: 6px; pointer-events: none; width: min(420px, 92vw); }
 .toast { padding: 9px 14px; border-radius: 11px; font-size: 0.84rem; font-weight: 800; text-align: center; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55); border: 1px solid rgba(245, 197, 66, 0.5); background: #131C36; color: var(--gold-light); animation: revealPop 0.2s ease-out; }
 .toast.success { background: #064E3B; border-color: #34D399; color: #D1FAE5; }

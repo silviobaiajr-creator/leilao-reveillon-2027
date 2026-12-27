@@ -69,6 +69,7 @@
        TELA DE LANCES DO PARTICIPANTE (DICA COMPACTA + 8 BOTÕES GRANDES 2×4)
        ========================================================================= -->
   <section id="screen-player" class="screen hidden">
+    <div class="player-family-bar">★ Leilão da Família Baia ★</div>
     <div class="player-top-bar">
       <div class="player-id-info">
         <span id="player-my-avatar" class="player-avatar-big">🥂</span>
@@ -163,7 +164,7 @@
     }
 
     function applyRoomSnapshot(nextData) {
-      if (!nextData) return;
+      if (!S.shouldApplySnapshot(roomData, nextData)) return;
       roomData = nextData;
       lastExpiredFlag = S.isTimerExpired(roomData, serverOffsetMs);
       renderPlayer();
@@ -184,42 +185,37 @@
       }
     }
 
-    function subscribeToRoom(code) {
+    function subscribeToRoom(code, pendingSyncPayload = null) {
       if (roomChannel && sb) {
         try { sb.removeChannel(roomChannel); } catch { /* ignore */ }
         roomChannel = null;
       }
       currentRoomCode = code;
-      document.getElementById('player-live-dot').classList.add('reconnecting');
+      const dot = document.getElementById('player-live-dot');
+      dot.classList.add('reconnecting');
+      let sentPending = false;
 
-      roomChannel = sb
-        .channel(`leilao-player-${code}`)
-        .on('postgres_changes', {
-          event: 'UPDATE',
-          schema: 'public',
-          table: 'leilao_rooms',
-          filter: `room_code=eq.${code}`
-        }, (payload) => {
-          if (payload && payload.new) applyRoomSnapshot(S.mapRoomRow(payload.new));
-        })
-        .on('postgres_changes', {
-          event: 'DELETE',
-          schema: 'public',
-          table: 'leilao_rooms',
-          filter: `room_code=eq.${code}`
-        }, () => {
+      roomChannel = S.subscribeRoomSync(sb, code, {
+        onRoom: (rawRoom, srvMs) => {
+          if (srvMs != null) syncServerClock(srvMs);
+          applyRoomSnapshot(S.mapRoomRow(rawRoom));
+        },
+        onDelete: () => {
           S.showToast('Esta sala foi encerrada.', 'error');
           leaveRoom();
-        })
-        .subscribe((status) => {
-          const dot = document.getElementById('player-live-dot');
-          if (status === 'SUBSCRIBED') {
-            dot.classList.remove('reconnecting');
-            refreshRoom();
-          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
-            dot.classList.add('reconnecting');
+        },
+        onStatus: (connected) => {
+          dot.classList.toggle('reconnecting', !connected);
+          if (connected) {
+            if (pendingSyncPayload && !sentPending) {
+              sentPending = true;
+              S.broadcastRoomSync(roomChannel, pendingSyncPayload);
+            } else {
+              refreshRoom();
+            }
           }
-        });
+        }
+      });
 
       startTimerLoop();
       S.WakeLockHelper.acquire();
@@ -227,14 +223,18 @@
 
     function startTimerLoop() {
       if (timerUiInterval) clearInterval(timerUiInterval);
+      let lastDisp = '';
+      let lastUrgent = null;
       timerUiInterval = setInterval(() => {
         if (!roomData) return;
         const ms = S.getRemainingMs(roomData, serverOffsetMs);
         const { text, sec } = S.formatTimer(ms);
         const expired = S.isTimerExpired(roomData, serverOffsetMs);
+        const dispText = expired ? `🔒 ${text}` : text;
+        const urgent = Boolean(roomData.timerEndAt && sec <= 5);
         const el = document.getElementById('player-timer');
-        el.textContent = expired ? `🔒 ${text}` : text;
-        el.classList.toggle('urgent', Boolean(roomData.timerEndAt && sec <= 5));
+        if (dispText !== lastDisp) { el.textContent = dispText; lastDisp = dispText; }
+        if (urgent !== lastUrgent) { el.classList.toggle('urgent', urgent); lastUrgent = urgent; }
 
         if (expired !== lastExpiredFlag) {
           lastExpiredFlag = expired;
@@ -280,7 +280,10 @@
       const statusEl = document.getElementById('player-status-banner');
       if (lot.status === 'sold') {
         statusEl.className = 'sold';
-        statusEl.textContent = `🔨 VENDIDO para ${lot.winnerName} por ${S.formatBRL(lot.soldPrice)}!`;
+        const iWon = roomData.leaderId === me.id || roomData.leaderCoId === me.id || String(lot.winnerName || '').includes(me.name);
+        statusEl.textContent = iWon
+          ? `🏆 PARABÉNS! VOCÊ GANHOU POR ${S.formatBRL(lot.soldPrice)}!`
+          : `🏆 GANHADOR(A): ${lot.winnerName} — ${S.formatBRL(lot.soldPrice)}!`;
       } else if (expired) {
         statusEl.className = 'expired';
         statusEl.textContent = isWinning
@@ -342,7 +345,7 @@
 
         showScreen('screen-player');
         applyRoomSnapshot(S.mapRoomRow(data.room));
-        subscribeToRoom(code);
+        subscribeToRoom(code, { room: data.room, server_now_ms: data.server_now_ms });
         if (!silentFail) S.showToast(`🥂 Bem-vindo(a) à Sala ${code}!`, 'success');
         return true;
       } catch (err) {
@@ -351,10 +354,12 @@
       }
     }
 
+    let isBidInFlight = false;
     async function placeBid(amount) {
-      if (!sb || !currentRoomCode) return false;
+      if (!sb || !currentRoomCode || isBidInFlight) return false;
       const bidVal = Math.floor(Number(amount) || 0);
       if (bidVal <= 0) { S.showToast('Informe um valor válido.', 'warn'); return false; }
+      isBidInFlight = true;
       try {
         const { data, error } = await sb.rpc('leilao_place_bid', {
           p_room_code: currentRoomCode,
@@ -365,13 +370,18 @@
         });
         if (error) throw error;
         syncServerClock(data.server_now_ms);
-        applyRoomSnapshot(S.mapRoomRow(data.room));
+        if (data.room) {
+          S.broadcastRoomSync(roomChannel, { room: data.room, server_now_ms: data.server_now_ms });
+          applyRoomSnapshot(S.mapRoomRow(data.room));
+        }
         if (navigator.vibrate) navigator.vibrate(40);
         return true;
       } catch (err) {
         S.showToast(S.formatRpcError(err), 'warn');
         refreshRoom();
         return false;
+      } finally {
+        isBidInFlight = false;
       }
     }
 

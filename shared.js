@@ -112,28 +112,149 @@
     });
   }
 
+  function parseJsonVal(val, fallback) {
+    if (val === null || val === undefined) return fallback;
+    if (typeof val === 'string') {
+      try { return JSON.parse(val); } catch { return fallback; }
+    }
+    return val;
+  }
+
+  function parseBoolVal(val) {
+    return val === true || val === 't' || val === 'true' || val === 1 || val === '1';
+  }
+
   function mapRoomRow(row) {
     if (!row) return null;
+    const recentBids = parseJsonVal(row.recent_bids, []);
+    const lots = parseJsonVal(row.lots, []);
+    const players = parseJsonVal(row.players, {});
     return {
-      roomCode: row.room_code,
+      roomCode: String(row.room_code || ''),
+      updatedAt: String(row.updated_at || ''),
       startingBalance: Number(row.starting_balance ?? 100),
       currentLotIndex: Number(row.current_lot_index ?? 0),
-      biddingOpen: Boolean(row.bidding_open),
+      biddingOpen: parseBoolVal(row.bidding_open),
       currentBid: Number(row.current_bid ?? 0),
       leaderId: row.leader_id || null,
       leaderName: row.leader_name || '',
       leaderType: row.leader_type || null,
       leaderCoId: row.leader_co_id || null,
       leaderCoName: row.leader_co_name || '',
-      previousBidState: row.previous_bid_state || null,
-      recentBids: Array.isArray(row.recent_bids) ? row.recent_bids : [],
+      previousBidState: parseJsonVal(row.previous_bid_state, null),
+      recentBids: Array.isArray(recentBids) ? recentBids : [],
       timerDuration: Number(row.timer_duration ?? 30),
-      timerEndAt: row.timer_end_at != null ? Number(row.timer_end_at) : null,
-      timerPausedRemaining: row.timer_paused_remaining != null ? Number(row.timer_paused_remaining) : null,
-      antiSniping: Boolean(row.anti_sniping),
-      lots: Array.isArray(row.lots) ? row.lots : [],
-      players: row.players && typeof row.players === 'object' ? row.players : {}
+      timerEndAt: row.timer_end_at != null && row.timer_end_at !== '' ? Number(row.timer_end_at) : null,
+      timerPausedRemaining: row.timer_paused_remaining != null && row.timer_paused_remaining !== '' ? Number(row.timer_paused_remaining) : null,
+      antiSniping: parseBoolVal(row.anti_sniping),
+      lots: Array.isArray(lots) ? lots : [],
+      players: players && typeof players === 'object' && !Array.isArray(players) ? players : {}
     };
+  }
+
+  function parseUpdatedAtMs(str) {
+    if (!str) return 0;
+    const ms = Date.parse(String(str).trim().replace(' ', 'T'));
+    return Number.isFinite(ms) ? ms : 0;
+  }
+
+  function getRoomSignature(r) {
+    if (!r) return '';
+    const lotsPart = (r.lots || []).map(l => `${l.id}:${l.status}:${l.revealed ? 1 : 0}:${l.soldPrice}:${l.winnerName}:${l.type}:${l.secretItem}:${l.clue}`).join('~');
+    const bidsPart = (r.recentBids || []).map(b => `${b.amount}:${b.bidderName}:${b.at || ''}`).join('~');
+    const pKeys = Object.keys(r.players || {}).sort();
+    const playersPart = pKeys.map(k => {
+      const p = r.players[k] || {};
+      return `${k}:${p.name}:${p.avatar}:${p.balance}:${p.wins}`;
+    }).join('~');
+    return [
+      r.roomCode,
+      r.startingBalance,
+      r.currentLotIndex,
+      r.biddingOpen ? 1 : 0,
+      r.currentBid,
+      r.leaderId || '',
+      r.leaderName || '',
+      r.leaderCoId || '',
+      r.leaderCoName || '',
+      r.timerDuration,
+      r.timerEndAt ?? '',
+      r.timerPausedRemaining ?? '',
+      r.antiSniping ? 1 : 0,
+      bidsPart,
+      lotsPart,
+      playersPart
+    ].join('|');
+  }
+
+  function shouldApplySnapshot(prevRoom, nextRoom) {
+    if (!nextRoom) return false;
+    if (!prevRoom) return true;
+    const prevMs = parseUpdatedAtMs(prevRoom.updatedAt);
+    const nextMs = parseUpdatedAtMs(nextRoom.updatedAt);
+    if (prevMs > 0 && nextMs > 0 && nextMs < prevMs) return false;
+    return getRoomSignature(prevRoom) !== getRoomSignature(nextRoom);
+  }
+
+  function subscribeRoomSync(sb, code, handlers = {}) {
+    const channel = sb.channel(`leilao-sync-${code}`, {
+      config: { broadcast: { self: false, ack: false } }
+    });
+    channel._isJoined = false;
+
+    channel
+      .on('broadcast', { event: 'room_sync' }, (msg) => {
+        const p = msg?.payload;
+        if (!p) return;
+        if (p.deleted) {
+          if (typeof handlers.onDelete === 'function') handlers.onDelete();
+          return;
+        }
+        if (p.room && typeof handlers.onRoom === 'function') {
+          handlers.onRoom(p.room, p.server_now_ms ?? null);
+        }
+      })
+      .on('postgres_changes', {
+        event: 'UPDATE',
+        schema: 'public',
+        table: 'leilao_rooms',
+        filter: `room_code=eq.${code}`
+      }, (payload) => {
+        if (payload?.new && typeof handlers.onRoom === 'function') {
+          handlers.onRoom(payload.new, null);
+        }
+      })
+      .on('postgres_changes', {
+        event: 'DELETE',
+        schema: 'public',
+        table: 'leilao_rooms',
+        filter: `room_code=eq.${code}`
+      }, () => {
+        if (typeof handlers.onDelete === 'function') handlers.onDelete();
+      })
+      .subscribe((status) => {
+        if (status === 'SUBSCRIBED') {
+          channel._isJoined = true;
+          if (typeof handlers.onStatus === 'function') handlers.onStatus(true);
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+          channel._isJoined = false;
+          if (typeof handlers.onStatus === 'function') handlers.onStatus(false);
+        }
+      });
+
+    return channel;
+  }
+
+  function broadcastRoomSync(channel, payload) {
+    if (!channel || !channel._isJoined) return;
+    try {
+      const p = channel.send({
+        type: 'broadcast',
+        event: 'room_sync',
+        payload
+      });
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    } catch { /* ignore */ }
   }
 
   function isTimerExpired(roomData, serverOffsetMs = 0) {
@@ -371,15 +492,15 @@
 
   function resizeConfetti() {
     if (!cCanvas) return;
-    cCanvas.width = window.innerWidth;
-    cCanvas.height = window.innerHeight;
+    cCanvas.width = Math.min(window.innerWidth || 1280, 1280);
+    cCanvas.height = Math.min(window.innerHeight || 720, 720);
   }
 
   function animateConfetti() {
     if (!cCtx || !cCanvas) return;
     cCtx.clearRect(0, 0, cCanvas.width, cCanvas.height);
     particles.forEach(p => {
-      p.x += p.vx; p.y += p.vy; p.vy += 0.32; p.vx *= 0.99; p.rot += p.vRot; p.life -= 0.011;
+      p.x += p.vx; p.y += p.vy; p.vy += 0.32; p.vx *= 0.99; p.rot += p.vRot; p.life -= 0.013;
       cCtx.save();
       cCtx.translate(p.x, p.y);
       cCtx.rotate((p.rot * Math.PI) / 180);
@@ -389,28 +510,36 @@
       cCtx.restore();
     });
     particles = particles.filter(p => p.life > 0 && p.y < cCanvas.height + 40);
-    if (particles.length > 0) animId = requestAnimationFrame(animateConfetti);
-    else { animId = null; cCtx.clearRect(0, 0, cCanvas.width, cCanvas.height); }
+    if (particles.length > 0) {
+      animId = requestAnimationFrame(animateConfetti);
+    } else {
+      animId = null;
+      cCtx.clearRect(0, 0, cCanvas.width, cCanvas.height);
+      cCanvas.style.display = 'none';
+    }
   }
 
   const Confetti = {
     init(canvasId = 'confetti-canvas') {
       cCanvas = document.getElementById(canvasId);
       if (!cCanvas) return;
+      cCanvas.style.display = 'none';
       cCtx = cCanvas.getContext('2d');
       window.addEventListener('resize', resizeConfetti);
       resizeConfetti();
     },
-    launch(count = 110) {
+    launch(count = 80) {
       if (!cCanvas || !cCtx) return;
+      resizeConfetti();
+      cCanvas.style.display = 'block';
       const colors = ['#FEF08A', '#F5C542', '#10B981', '#FFFFFF', '#06B6D4', '#FB7185'];
       for (let i = 0; i < count; i++) {
         particles.push({
-          x: window.innerWidth * (0.15 + Math.random() * 0.7),
-          y: window.innerHeight * 0.35 + (Math.random() * 40 - 20),
-          vx: (Math.random() - 0.5) * 14,
-          vy: -Math.random() * 14 - 4,
-          size: Math.random() * 8 + 4,
+          x: cCanvas.width * (0.15 + Math.random() * 0.7),
+          y: cCanvas.height * 0.35 + (Math.random() * 40 - 20),
+          vx: (Math.random() - 0.5) * 12,
+          vy: -Math.random() * 12 - 3,
+          size: Math.random() * 7 + 4,
           color: colors[Math.floor(Math.random() * colors.length)],
           rot: Math.random() * 360,
           vRot: (Math.random() - 0.5) * 12,
@@ -435,6 +564,10 @@
     getOrCreatePlayerId,
     createSupabaseClient,
     mapRoomRow,
+    getRoomSignature,
+    shouldApplySnapshot,
+    subscribeRoomSync,
+    broadcastRoomSync,
     isTimerExpired,
     getRemainingMs,
     formatTimer,

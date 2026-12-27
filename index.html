@@ -89,7 +89,7 @@
   <section id="screen-host" class="screen hidden">
     <header id="host-topbar">
       <div class="host-left">
-        <span class="brand-logo hide-sm">🎙️ FAMÍLIA BAIA</span>
+        <span class="brand-logo hide-sm">🎙️ LEILÃO DA FAMÍLIA BAIA</span>
         <button id="btn-open-qr" type="button" class="room-pill-btn" title="Abrir QR Code e links">
           <span class="dot-live" id="host-live-dot"></span>
           <span>SALA:</span>
@@ -666,7 +666,7 @@
     }
 
     function applyRoomSnapshot(nextData) {
-      if (!nextData) return;
+      if (!S.shouldApplySnapshot(roomData, nextData)) return;
       const sameLot = roomData && roomData.currentLotIndex === nextData.currentLotIndex;
       if (sameLot && nextData.currentBid > roomData.currentBid) {
         S.SoundFX.playBid();
@@ -708,33 +708,20 @@
       currentRoomCode = code;
       setConnectionStatus(false);
 
-      roomChannel = sb
-        .channel(`leilao-host-${code}`)
-        .on('postgres_changes', {
-          event: 'UPDATE',
-          schema: 'public',
-          table: 'leilao_rooms',
-          filter: `room_code=eq.${code}`
-        }, (payload) => {
-          if (payload && payload.new) applyRoomSnapshot(S.mapRoomRow(payload.new));
-        })
-        .on('postgres_changes', {
-          event: 'DELETE',
-          schema: 'public',
-          table: 'leilao_rooms',
-          filter: `room_code=eq.${code}`
-        }, () => {
+      roomChannel = S.subscribeRoomSync(sb, code, {
+        onRoom: (rawRoom, srvMs) => {
+          if (srvMs != null) syncServerClock(srvMs);
+          applyRoomSnapshot(S.mapRoomRow(rawRoom));
+        },
+        onDelete: () => {
           S.showToast('Esta sala foi removida.', 'error');
           leaveRoom();
-        })
-        .subscribe((status) => {
-          if (status === 'SUBSCRIBED') {
-            setConnectionStatus(true);
-            refreshRoom();
-          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
-            setConnectionStatus(false);
-          }
-        });
+        },
+        onStatus: (connected) => {
+          setConnectionStatus(connected);
+          if (connected) refreshRoom();
+        }
+      });
 
       startTimerLoop();
       S.WakeLockHelper.acquire();
@@ -777,9 +764,15 @@
         });
         if (error) throw error;
         syncServerClock(data.server_now_ms);
-        if (data.deleted) return data;
+        if (data.deleted) {
+          S.broadcastRoomSync(roomChannel, { deleted: true, room_code: currentRoomCode });
+          return data;
+        }
         if (Array.isArray(data.secret_lots)) secretLots = data.secret_lots;
-        applyRoomSnapshot(S.mapRoomRow(data.room));
+        if (data.room) {
+          S.broadcastRoomSync(roomChannel, { room: data.room, server_now_ms: data.server_now_ms });
+          applyRoomSnapshot(S.mapRoomRow(data.room));
+        }
         return data;
       } catch (err) {
         S.showToast(S.formatRpcError(err), 'error');
@@ -801,7 +794,10 @@
         });
         if (error) throw error;
         syncServerClock(data.server_now_ms);
-        applyRoomSnapshot(S.mapRoomRow(data.room));
+        if (data.room) {
+          S.broadcastRoomSync(roomChannel, { room: data.room, server_now_ms: data.server_now_ms });
+          applyRoomSnapshot(S.mapRoomRow(data.room));
+        }
         return true;
       } catch (err) {
         S.showToast(S.formatRpcError(err), 'warn');
@@ -925,15 +921,18 @@
 
     function startTimerLoop() {
       if (timerUiInterval) clearInterval(timerUiInterval);
+      let lastText = '';
+      let lastUrgent = null;
       timerUiInterval = setInterval(() => {
         if (!roomData) return;
         const ms = S.getRemainingMs(roomData, serverOffsetMs);
         const { text, sec } = S.formatTimer(ms);
         const expired = S.isTimerExpired(roomData, serverOffsetMs);
+        const urgent = Boolean(roomData.timerEndAt && sec <= 10);
         const disp = document.getElementById('host-timer-display');
         if (disp) {
-          disp.textContent = text;
-          disp.classList.toggle('urgent', Boolean(roomData.timerEndAt && sec <= 10));
+          if (text !== lastText) { disp.textContent = text; lastText = text; }
+          if (urgent !== lastUrgent) { disp.classList.toggle('urgent', urgent); lastUrgent = urgent; }
         }
 
         if (expired && !lastExpiredFlag) {
@@ -1026,11 +1025,11 @@
         banner.className = 'sold';
         banner.innerHTML = `
           <div class="leader-meta">
-            <span class="leader-kicker" style="color:#6EE7B7;">🔨 ARREMATADO!</span>
-            <span class="leader-name">${S.escapeHtml(lot.winnerName)}</span>
+            <span class="leader-kicker" style="color:#FEF08A; font-size:0.74rem;">🏆 GANHADOR(A) DO LOTE • ARREMATADO!</span>
+            <span class="leader-name" style="font-size:clamp(1.15rem, 2.5vh, 1.6rem); color:#FFFFFF;">👑 ${S.escapeHtml(lot.winnerName)}</span>
           </div>
           <div class="leader-right">
-            <span class="leader-amount" style="color:#6EE7B7;">${S.escapeHtml(S.formatBRL(lot.soldPrice))}</span>
+            <span class="leader-amount" style="color:#FEF08A;">${S.escapeHtml(S.formatBRL(lot.soldPrice))}</span>
           </div>
         `;
       } else if (roomData.leaderId && roomData.currentBid > 0) {

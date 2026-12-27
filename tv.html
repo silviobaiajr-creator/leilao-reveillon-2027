@@ -6,20 +6,19 @@
   <title>Telão da TV — Leilão da Família Baia</title>
   <link rel="stylesheet" href="styles.css" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.min.js"></script>
 </head>
-<body>
+<body class="tv-body">
   <canvas id="confetti-canvas"></canvas>
   <div id="toast-wrap"></div>
 
   <!-- =========================================================================
        ENTRADA SIMPLES DA TV (APARECE SÓ SE ABRIR SEM ?sala=XXXX)
-       Compatível com Smart TVs antigas (ES5 + form submit + Enter)
+       WebSocket Nativo Tempo Real (ES5 puro) + Leve para Smart TVs
        ========================================================================= -->
   <section id="screen-tv-join" class="screen center-screen">
     <div class="hero-header" style="margin-bottom:14px;">
-      <div class="hero-badge purple">📺 Telão Público da TV • Réveillon 2027</div>
-      <h1 class="hero-title">Leilão da Família Baia</h1>
+      <div class="hero-badge purple">★ TELÃO OFICIAL DA TV • RÉVEILLON 2027 ★</div>
+      <h1 class="hero-title" style="font-size:2.9rem; font-size:clamp(2rem, 5.2vh, 3.5rem); text-transform:uppercase; letter-spacing:0.05em;">Leilão da Família Baia</h1>
       <p class="hero-sub">Digite apenas o código de 4 dígitos exibido no painel do leiloeiro para projetar os lances ao vivo.</p>
     </div>
 
@@ -29,7 +28,7 @@
         <input id="tv-room-code" type="text" maxlength="4" inputmode="numeric" autocomplete="off" enterkeyhint="go" placeholder="0000" class="input-dark" style="font-family:var(--font-mono); text-align:center; letter-spacing:0.25em; font-size:1.45rem; padding:12px;" />
       </div>
       <div id="tv-join-error" class="hidden" style="margin-top:10px; padding:8px 12px; border-radius:10px; background:rgba(136,19,55,0.45); border:1px solid #FB7185; color:#FFE4E6; font-size:0.84rem; font-weight:800; text-align:center;"></div>
-      <button id="btn-open-tv" type="submit" class="btn-primary-purple" style="margin-top:12px;">📺 Conectar Telão da TV</button>
+      <button id="btn-open-tv" type="submit" class="btn-primary-purple" style="margin-top:12px;">CONECTAR TELÃO DA TV</button>
       <div style="margin-top:12px; font-size:0.76rem; color:var(--text-muted); text-align:center;">
         🔊 Os efeitos sonoros ficam ativos na TV por padrão.
       </div>
@@ -46,17 +45,26 @@
        ========================================================================= -->
   <section id="screen-tv" class="screen hidden">
     <header id="tv-topbar">
-      <span class="tv-brand">🥂 LEILÃO DA FAMÍLIA BAIA — 2027</span>
-      <div class="tv-room-badge" style="margin:0 8px;">
-        <span class="dot-live" id="tv-live-dot" style="margin-right:7px;"></span>
-        <span style="margin-right:5px;">SALA:</span>
-        <span id="tv-room-code-label">----</span>
+      <div class="tv-topbar-side">
+        <div class="tv-room-badge">
+          <span class="dot-live" id="tv-live-dot" style="margin-right:8px;"></span>
+          <span style="margin-right:6px;">SALA:</span>
+          <span id="tv-room-code-label">----</span>
+        </div>
       </div>
-      <div style="display:flex; align-items:center; flex-shrink:0;">
-        <button id="btn-tv-qr" type="button" class="btn-top gold" style="margin-right:6px;" title="Mostrar QR Code para convidados">📱 QR</button>
-        <button id="btn-tv-sound" type="button" class="btn-top" style="margin-right:6px;" title="Ligar/Desligar som na TV">🔊</button>
-        <button id="btn-tv-fullscreen" type="button" class="btn-top" style="margin-right:6px;" title="Tela cheia">⛶</button>
-        <button id="btn-tv-exit" type="button" class="btn-top" title="Trocar de sala">Sair</button>
+
+      <div class="tv-brand-hero">
+        <span class="tv-brand-star">★</span>
+        <span class="tv-brand">LEILÃO DA FAMÍLIA BAIA</span>
+        <span class="tv-brand-star">★</span>
+        <span class="tv-year-pill hide-sm">2027</span>
+      </div>
+
+      <div class="tv-topbar-side">
+        <button id="btn-tv-qr" type="button" class="btn-top gold" style="margin-right:6px; padding:6px 11px;" title="Mostrar QR Code para convidados">QR CODE</button>
+        <button id="btn-tv-sound" type="button" class="btn-top" style="margin-right:6px; padding:6px 10px;" title="Ligar/Desligar som na TV">🔊</button>
+        <button id="btn-tv-fullscreen" type="button" class="btn-top" style="margin-right:6px; padding:6px 10px;" title="Tela cheia">⛶</button>
+        <button id="btn-tv-exit" type="button" class="btn-top" style="padding:6px 11px;" title="Trocar de sala">Sair</button>
       </div>
     </header>
 
@@ -65,7 +73,7 @@
     </div>
 
     <main id="tv-arena">
-      <!-- ESQUERDA: Caixa / Revelação + Dica do Prêmio -->
+      <!-- ESQUERDA: Caixa / Revelação + Ganhador + Dica do Prêmio -->
       <section class="tv-panel">
         <div class="tv-lot-head">
           <span id="tv-lot-counter" style="margin-right:10px;">Lote 1 de 10</span>
@@ -99,10 +107,12 @@
           </div>
 
           <div id="tv-reveal-box" class="hidden">
-            <span id="tv-reveal-badge" class="reveal-badge good">🎁 PRÊMIO BOM!</span>
-            <div id="tv-reveal-emoji" style="margin-top:8px;">🎁</div>
+            <span id="tv-reveal-badge" class="reveal-badge good">★ PRÊMIO REVELADO! ★</span>
+            <div id="tv-reveal-icon" style="margin-top:8px;"></div>
             <h2 id="tv-reveal-title" style="margin-top:8px;"></h2>
           </div>
+
+          <div id="tv-stage-winner" class="hidden"></div>
 
           <div class="tv-clue-card">
             <div class="tv-clue-label">Dica do Prêmio</div>
@@ -111,11 +121,11 @@
         </div>
       </section>
 
-      <!-- DIREITA: Tempo, Maior Lance / Vencedor & Movimentação -->
+      <!-- DIREITA: Tempo, Maior Lance / GANHADOR EM DESTAQUE & Movimentação -->
       <section id="tv-live-panel" class="tv-panel">
         <div id="tv-timer-card">
           <div class="tv-timer-meta">
-            <span class="tv-timer-kicker">⏱️ Tempo Restante</span>
+            <span id="tv-timer-kicker" class="tv-timer-kicker">⚡ TEMPO RESTANTE</span>
             <div class="tv-antisnipe-row">
               <span id="tv-antisnipe-pill" class="tv-pill-sm">+5s anti-sniping ativo</span>
               <span id="tv-antisnipe-flash" class="hidden">⚡ +5s!</span>
@@ -138,7 +148,7 @@
   <div id="modal-tv-qr" class="modal-backdrop hidden">
     <div class="modal-card" style="max-width:420px; text-align:center;">
       <div class="modal-header">
-        <h3 class="modal-title">📱 Entrar pelo Celular</h3>
+        <h3 class="modal-title">★ Entrar no Leilão da Família Baia</h3>
         <button id="btn-close-tv-qr" type="button" class="btn-close">✕</button>
       </div>
       <div class="modal-body" style="align-items:center;">
@@ -152,14 +162,23 @@
   <script>
     (function () {
       var SUPABASE_URL = 'https://kzijdwkdnnbfcevblzac.supabase.co';
+      var SUPABASE_WS_URL = 'wss://kzijdwkdnnbfcevblzac.supabase.co/realtime/v1/websocket';
       var SUPABASE_KEY = 'sb_publishable_59Xflrw7diBNYUfdU8KSAw_eqgIedi_';
       var TV_SESSION_KEY = 'leilao_2027_tv_session';
 
-      var sb = null;
-      var realtimeSubscribed = false;
+      var SVG_TROPHY = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" style="vertical-align:middle; margin-right:7px; flex-shrink:0;" xmlns="http://www.w3.org/2000/svg"><path d="M8 21H16M12 17V21M6 4H18V8C18 11.3137 15.3137 14 12 14C8.68629 14 6 11.3137 6 8V4Z" stroke="#070B19" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 6H3V8C3 9.65685 4.34315 11 6 11M18 6H21V8C21 9.65685 19.6569 11 18 11" stroke="#070B19" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      var SVG_REVEAL_GOOD = '<svg width="76" height="76" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="32" cy="32" r="29" fill="#064E3B" stroke="#F5C542" stroke-width="3.5"/><path d="M32 13L37.5 24.5L50 26.3L41 35.1L43.1 47.6L32 41.7L20.9 47.6L23 35.1L14 26.3L26.5 24.5L32 13Z" fill="#FEF08A" stroke="#F5C542" stroke-width="2" stroke-linejoin="round"/></svg>';
+      var SVG_REVEAL_PRANK = '<svg width="76" height="76" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="32" cy="32" r="29" fill="#7C2D12" stroke="#FB7185" stroke-width="3.5"/><circle cx="23" cy="26" r="3.5" fill="#FEF08A"/><circle cx="41" cy="26" r="3.5" fill="#FEF08A"/><path d="M20 38C23 44 27 46 32 46C37 46 41 44 44 38H20Z" fill="#FEF08A"/></svg>';
+
+      var ws = null;
+      var wsSubscribed = false;
+      var wsHeartbeatTimer = null;
+      var wsReconnectTimer = null;
+      var wsRefCounter = 0;
+
       var currentRoomCode = null;
       var roomData = null;
-      var roomChannel = null;
+      var domCache = {};
       var timerUiInterval = null;
       var pollingInterval = null;
       var isPollingInFlight = false;
@@ -167,6 +186,8 @@
       var lastBeepSec = -1;
       var lastExpiredFlag = false;
       var lastKnownLotIdx = -1;
+      var lastTimerText = '';
+      var lastUrgentFlag = null;
       var serverOffsetMs = 0;
       var antiSnipeFlashTimeout = null;
       var soundEnabled = true;
@@ -197,12 +218,6 @@
         else removeClass(el, cls);
       }
 
-      function hasClass(el, cls) {
-        if (!el) return false;
-        if (el.classList) return el.classList.contains(cls);
-        return (' ' + (el.className || '') + ' ').indexOf(' ' + cls + ' ') !== -1;
-      }
-
       function escapeHtml(value) {
         var s = value === null || value === undefined ? '' : String(value);
         return s
@@ -211,6 +226,17 @@
           .replace(/>/g, '&gt;')
           .replace(/"/g, '&quot;')
           .replace(/'/g, '&#39;');
+      }
+
+      /* Remove emojis modernos (ex: 🥂) que viram quadradinho ▯ em fontes de Smart TV LG antiga */
+      function cleanTvName(raw) {
+        var s = String(raw || '');
+        s = s
+          .replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g, '')
+          .replace(/[\u2600-\u27BF\u2B00-\u2BFF\uFE00-\uFE0F]/g, '')
+          .replace(/\s+/g, ' ')
+          .replace(/^\s+|\s+$/g, '');
+        return s || String(raw || '');
       }
 
       function formatBRL(v) {
@@ -249,28 +275,93 @@
         return (data.timerDuration || 30) * 1000;
       }
 
+      function parseJsonVal(val, fallback) {
+        if (val === null || val === undefined) return fallback;
+        if (typeof val === 'string') {
+          try { return JSON.parse(val); } catch (e) { return fallback; }
+        }
+        return val;
+      }
+
+      function parseBoolVal(val) {
+        return val === true || val === 't' || val === 'true' || val === 1 || val === '1';
+      }
+
       function mapRoomRow(row) {
         if (!row) return null;
+        var bids = parseJsonVal(row.recent_bids, []);
+        var lots = parseJsonVal(row.lots, []);
+        var players = parseJsonVal(row.players, {});
         return {
-          roomCode: row.room_code,
+          roomCode: String(row.room_code || ''),
+          updatedAt: String(row.updated_at || ''),
           startingBalance: Number(row.starting_balance !== null && row.starting_balance !== undefined ? row.starting_balance : 100),
           currentLotIndex: Number(row.current_lot_index !== null && row.current_lot_index !== undefined ? row.current_lot_index : 0),
-          biddingOpen: Boolean(row.bidding_open),
+          biddingOpen: parseBoolVal(row.bidding_open),
           currentBid: Number(row.current_bid !== null && row.current_bid !== undefined ? row.current_bid : 0),
           leaderId: row.leader_id || null,
           leaderName: row.leader_name || '',
           leaderType: row.leader_type || null,
           leaderCoId: row.leader_co_id || null,
           leaderCoName: row.leader_co_name || '',
-          previousBidState: row.previous_bid_state || null,
-          recentBids: Object.prototype.toString.call(row.recent_bids) === '[object Array]' ? row.recent_bids : [],
+          previousBidState: parseJsonVal(row.previous_bid_state, null),
+          recentBids: Object.prototype.toString.call(bids) === '[object Array]' ? bids : [],
           timerDuration: Number(row.timer_duration !== null && row.timer_duration !== undefined ? row.timer_duration : 30),
-          timerEndAt: row.timer_end_at !== null && row.timer_end_at !== undefined ? Number(row.timer_end_at) : null,
-          timerPausedRemaining: row.timer_paused_remaining !== null && row.timer_paused_remaining !== undefined ? Number(row.timer_paused_remaining) : null,
-          antiSniping: Boolean(row.anti_sniping),
-          lots: Object.prototype.toString.call(row.lots) === '[object Array]' ? row.lots : [],
-          players: row.players && typeof row.players === 'object' ? row.players : {}
+          timerEndAt: row.timer_end_at !== null && row.timer_end_at !== undefined && row.timer_end_at !== '' ? Number(row.timer_end_at) : null,
+          timerPausedRemaining: row.timer_paused_remaining !== null && row.timer_paused_remaining !== undefined && row.timer_paused_remaining !== '' ? Number(row.timer_paused_remaining) : null,
+          antiSniping: parseBoolVal(row.anti_sniping),
+          lots: Object.prototype.toString.call(lots) === '[object Array]' ? lots : [],
+          players: players && typeof players === 'object' ? players : {}
         };
+      }
+
+      function parseUpdatedAtMs(str) {
+        if (!str) return 0;
+        var norm = String(str).replace(/^\s+|\s+$/g, '').replace(' ', 'T');
+        var ms = Date.parse(norm);
+        return !isNaN(ms) && isFinite(ms) ? ms : 0;
+      }
+
+      function getRoomSignature(r) {
+        if (!r) return '';
+        var lotsArr = r.lots || [];
+        var lotsParts = [];
+        var i, l, b;
+        for (i = 0; i < lotsArr.length; i++) {
+          l = lotsArr[i] || {};
+          lotsParts.push([l.id, l.status, l.revealed ? 1 : 0, l.soldPrice, l.winnerName, l.type, l.secretItem, l.clue].join(':'));
+        }
+        var bidsArr = r.recentBids || [];
+        var bidsParts = [];
+        for (i = 0; i < bidsArr.length; i++) {
+          b = bidsArr[i] || {};
+          bidsParts.push([b.amount, b.bidderName, b.at || ''].join(':'));
+        }
+        return [
+          r.roomCode,
+          r.currentLotIndex,
+          r.biddingOpen ? 1 : 0,
+          r.currentBid,
+          r.leaderId || '',
+          r.leaderName || '',
+          r.leaderCoId || '',
+          r.leaderCoName || '',
+          r.timerDuration,
+          r.timerEndAt !== null ? r.timerEndAt : '',
+          r.timerPausedRemaining !== null ? r.timerPausedRemaining : '',
+          r.antiSniping ? 1 : 0,
+          bidsParts.join('~'),
+          lotsParts.join('~')
+        ].join('|');
+      }
+
+      function shouldApplySnapshot(prevRoom, nextRoom) {
+        if (!nextRoom) return false;
+        if (!prevRoom) return true;
+        var prevMs = parseUpdatedAtMs(prevRoom.updatedAt);
+        var nextMs = parseUpdatedAtMs(nextRoom.updatedAt);
+        if (prevMs > 0 && nextMs > 0 && nextMs < prevMs) return false;
+        return getRoomSignature(prevRoom) !== getRoomSignature(nextRoom);
       }
 
       function getQueryParam(name) {
@@ -520,7 +611,7 @@
         } catch (e) {}
       }
 
-      /* ---------- Confetes (ES5) ---------- */
+      /* ---------- Confetes leves para Smart TV (ES5) ---------- */
       var cCanvas = null;
       var cCtx = null;
       var particles = [];
@@ -528,14 +619,17 @@
 
       function resizeConfetti() {
         if (!cCanvas) return;
-        cCanvas.width = window.innerWidth;
-        cCanvas.height = window.innerHeight;
+        var w = window.innerWidth || 1280;
+        var h = window.innerHeight || 720;
+        cCanvas.width = w > 1280 ? 1280 : w;
+        cCanvas.height = h > 720 ? 720 : h;
       }
 
       function initConfetti() {
         try {
           cCanvas = byId('confetti-canvas');
           if (!cCanvas || !cCanvas.getContext) return;
+          cCanvas.style.display = 'none';
           cCtx = cCanvas.getContext('2d');
           window.addEventListener('resize', resizeConfetti);
           resizeConfetti();
@@ -551,10 +645,10 @@
           p = particles[i];
           p.x += p.vx;
           p.y += p.vy;
-          p.vy += 0.32;
+          p.vy += 0.34;
           p.vx *= 0.99;
           p.rot += p.vRot;
-          p.life -= 0.011;
+          p.life -= 0.016;
           cCtx.save();
           cCtx.translate(p.x, p.y);
           cCtx.rotate((p.rot * Math.PI) / 180);
@@ -562,7 +656,7 @@
           cCtx.fillStyle = p.color;
           cCtx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2);
           cCtx.restore();
-          if (p.life > 0 && p.y < cCanvas.height + 40) alive.push(p);
+          if (p.life > 0 && p.y < cCanvas.height + 30) alive.push(p);
         }
         particles = alive;
         if (particles.length > 0) {
@@ -571,38 +665,41 @@
         } else {
           animId = null;
           cCtx.clearRect(0, 0, cCanvas.width, cCanvas.height);
+          cCanvas.style.display = 'none';
         }
       }
 
       function launchConfetti(count) {
         if (!cCanvas || !cCtx) return;
+        resizeConfetti();
+        cCanvas.style.display = 'block';
         var colors = ['#FEF08A', '#F5C542', '#10B981', '#FFFFFF', '#06B6D4', '#FB7185'];
-        var total = count || 110;
+        var total = count && count < 55 ? count : 55;
         var i;
         for (i = 0; i < total; i++) {
           particles.push({
-            x: window.innerWidth * (0.15 + Math.random() * 0.7),
-            y: window.innerHeight * 0.35 + (Math.random() * 40 - 20),
-            vx: (Math.random() - 0.5) * 14,
-            vy: -Math.random() * 14 - 4,
-            size: Math.random() * 8 + 4,
+            x: cCanvas.width * (0.15 + Math.random() * 0.7),
+            y: cCanvas.height * 0.35 + (Math.random() * 30 - 15),
+            vx: (Math.random() - 0.5) * 11,
+            vy: -Math.random() * 11 - 3,
+            size: Math.random() * 7 + 4,
             color: colors[Math.floor(Math.random() * colors.length)],
             rot: Math.random() * 360,
-            vRot: (Math.random() - 0.5) * 12,
+            vRot: (Math.random() - 0.5) * 11,
             life: 1
           });
         }
         if (!animId) animateConfetti();
       }
 
-      /* ---------- Chamada REST universal via XMLHttpRequest ---------- */
+      /* ---------- Chamada REST via XMLHttpRequest ---------- */
       function fetchRoomRpc(code, onOk, onErr) {
         var xhr = new XMLHttpRequest();
         xhr.open('POST', SUPABASE_URL + '/rest/v1/rpc/leilao_get_room', true);
         xhr.setRequestHeader('apikey', SUPABASE_KEY);
         xhr.setRequestHeader('Authorization', 'Bearer ' + SUPABASE_KEY);
         xhr.setRequestHeader('Content-Type', 'application/json');
-        xhr.timeout = 12000;
+        xhr.timeout = 10000;
 
         xhr.onreadystatechange = function () {
           if (xhr.readyState !== 4) return;
@@ -640,7 +737,7 @@
         }
       }
 
-      /* ---------- Telas e UI ---------- */
+      /* ---------- Telas e UI Cirúrgica (zero escrita DOM redundante) ---------- */
       function showScreen(id) {
         var screens = ['screen-tv-join', 'screen-tv'];
         var i;
@@ -650,9 +747,11 @@
       }
 
       function updateAudioBanner() {
-        var banner = byId('tv-audio-banner');
         var active = Boolean(currentRoomCode && soundEnabled && !isAudioRunning());
-        toggleClass(banner, 'hidden', !active);
+        if (domCache.audioBanner !== active) {
+          domCache.audioBanner = active;
+          toggleClass(byId('tv-audio-banner'), 'hidden', !active);
+        }
       }
 
       function syncServerClock(serverNowMs) {
@@ -674,25 +773,23 @@
       }
 
       function setLiveDot(ok) {
+        if (domCache.liveDot === ok) return;
+        domCache.liveDot = ok;
         var dot = byId('tv-live-dot');
         if (dot) toggleClass(dot, 'reconnecting', !ok);
       }
 
       function applyRoomSnapshot(nextData) {
-        if (!nextData) return;
+        if (!shouldApplySnapshot(roomData, nextData)) return;
+
         var prev = roomData;
         var sameLot = prev && prev.currentLotIndex === nextData.currentLotIndex;
         var prevLot = sameLot ? prev.lots[prev.currentLotIndex] : null;
         var nextLot = nextData.lots[nextData.currentLotIndex] || null;
+        var isNewBid = Boolean(sameLot && nextData.currentBid > prev.currentBid);
 
-        if (sameLot && nextData.currentBid > prev.currentBid) {
+        if (isNewBid) {
           playBidSound();
-          var card = byId('tv-leader-card');
-          if (card) {
-            removeClass(card, 'flash-bid');
-            void card.offsetWidth;
-            addClass(card, 'flash-bid');
-          }
         }
 
         if (sameLot && prev.timerEndAt && nextData.timerEndAt && nextData.timerEndAt > prev.timerEndAt + 400) {
@@ -701,12 +798,12 @@
 
         if (sameLot && prevLot && nextLot && prevLot.status !== 'sold' && nextLot.status === 'sold') {
           playGavelSound();
-          launchConfetti(150);
+          launchConfetti(55);
         }
 
         if (sameLot && prevLot && nextLot && !prevLot.revealed && nextLot.revealed) {
           if (nextLot.type === 'prank') playWompSound();
-          else { playFanfareSound(); launchConfetti(110); }
+          else { playFanfareSound(); launchConfetti(55); }
         }
 
         if (nextData.currentLotIndex !== lastKnownLotIdx) {
@@ -717,117 +814,385 @@
 
         roomData = nextData;
         lastExpiredFlag = isTimerExpired(roomData, serverOffsetMs);
-        renderTv();
+        renderTv(isNewBid);
       }
 
-      function renderTv() {
+      function updateTimerDisplayImmediate() {
+        if (!roomData) return;
+        var lot = roomData.lots[roomData.currentLotIndex] || roomData.lots[0];
+        var isSold = Boolean(lot && lot.status === 'sold');
+        var card = byId('tv-timer-card');
+        var disp = byId('tv-timer-display');
+        var kicker = byId('tv-timer-kicker');
+
+        if (domCache.timerSoldMode !== isSold) {
+          domCache.timerSoldMode = isSold;
+          toggleClass(card, 'sold-compact', isSold);
+          if (kicker) {
+            kicker.textContent = isSold ? '🔨 PREGÃO ENCERRADO' : '⚡ TEMPO RESTANTE';
+          }
+        }
+
+        if (isSold) {
+          var soldTxt = 'VENDIDO!';
+          if (lastTimerText !== soldTxt) {
+            lastTimerText = soldTxt;
+            if (disp) disp.textContent = soldTxt;
+          }
+          if (lastUrgentFlag !== false) {
+            lastUrgentFlag = false;
+            toggleClass(disp, 'urgent', false);
+            toggleClass(card, 'urgent', false);
+          }
+          return;
+        }
+
+        var ms = getRemainingMs(roomData, serverOffsetMs);
+        var info = formatTimer(ms);
+        var urgent10 = Boolean(roomData.timerEndAt && info.sec <= 10);
+
+        if (info.text !== lastTimerText) {
+          lastTimerText = info.text;
+          if (disp) disp.textContent = info.text;
+        }
+        if (urgent10 !== lastUrgentFlag) {
+          lastUrgentFlag = urgent10;
+          toggleClass(disp, 'urgent', urgent10);
+          toggleClass(card, 'urgent', urgent10);
+        }
+      }
+
+      function renderTv(flashLeader) {
         if (!roomData || !roomData.lots.length) return;
         var lot = roomData.lots[roomData.currentLotIndex] || roomData.lots[0];
         var numStr = pad2(roomData.currentLotIndex + 1);
-        var expired = lot.status !== 'sold' && isTimerExpired(roomData, serverOffsetMs);
+        var isSold = lot.status === 'sold';
+        var expired = !isSold && isTimerExpired(roomData, serverOffsetMs);
 
-        byId('tv-room-code-label').textContent = roomData.roomCode;
-        byId('btn-tv-sound').textContent = soundEnabled ? '🔊' : '🔇';
-        byId('tv-lot-counter').textContent = 'Lote ' + (roomData.currentLotIndex + 1) + ' de ' + roomData.lots.length;
-
-        var statusBadge = byId('tv-lot-status');
-        if (lot.status === 'sold') {
-          statusBadge.textContent = 'VENDIDO';
-          statusBadge.className = 'status-badge sold';
-        } else if (expired) {
-          statusBadge.textContent = 'TEMPO ESGOTADO';
-          statusBadge.className = 'status-badge expired';
-        } else {
-          statusBadge.textContent = 'EM ABERTO';
-          statusBadge.className = 'status-badge open';
+        if (domCache.roomCode !== roomData.roomCode) {
+          domCache.roomCode = roomData.roomCode;
+          byId('tv-room-code-label').textContent = roomData.roomCode;
         }
 
-        var svgNum = byId('tv-svg-lot-num');
-        if (svgNum) svgNum.textContent = numStr;
-        byId('tv-clue-text').textContent = '"' + (lot.clue || '') + '"';
-
-        var closedBox = byId('tv-closed-box');
-        var revealBox = byId('tv-reveal-box');
-        if (lot.revealed) {
-          addClass(closedBox, 'hidden');
-          removeClass(revealBox, 'hidden');
-          var isPrank = lot.type === 'prank';
-          var rb = byId('tv-reveal-badge');
-          rb.textContent = isPrank ? '😂 PEGADINHA!' : '🎁 PRÊMIO BOM!';
-          rb.className = 'reveal-badge ' + (isPrank ? 'prank' : 'good');
-          byId('tv-reveal-emoji').textContent = isPrank ? '😂' : '🎁';
-          byId('tv-reveal-title').textContent = lot.secretItem || '';
-        } else {
-          removeClass(closedBox, 'hidden');
-          addClass(revealBox, 'hidden');
+        if (domCache.soundEnabled !== soundEnabled) {
+          domCache.soundEnabled = soundEnabled;
+          byId('btn-tv-sound').textContent = soundEnabled ? '🔊' : '🔇';
         }
 
-        var antiPill = byId('tv-antisnipe-pill');
-        if (expired) {
-          antiPill.textContent = '🔒 Tempo esgotado — aguardando martelo!';
-          antiPill.className = 'tv-pill-sm locked';
-        } else if (roomData.antiSniping) {
-          antiPill.textContent = '+5s anti-sniping ativo';
-          antiPill.className = 'tv-pill-sm';
-        } else {
-          antiPill.textContent = '+5s desativado';
-          antiPill.className = 'tv-pill-sm off';
+        var lotHeaderTxt = 'Lote ' + (roomData.currentLotIndex + 1) + ' de ' + roomData.lots.length;
+        if (domCache.lotHeaderTxt !== lotHeaderTxt) {
+          domCache.lotHeaderTxt = lotHeaderTxt;
+          byId('tv-lot-counter').textContent = lotHeaderTxt;
+          var svgNum = byId('tv-svg-lot-num');
+          if (svgNum) svgNum.textContent = numStr;
         }
 
-        var leaderCard = byId('tv-leader-card');
-        if (lot.status === 'sold') {
-          leaderCard.className = 'sold';
-          leaderCard.innerHTML =
-            '<div class="leader-meta">' +
-              '<span class="tv-leader-kicker" style="color:#6EE7B7;">🔨 VENDIDO!</span>' +
-              '<span class="tv-leader-name">' + escapeHtml(lot.winnerName) + '</span>' +
-            '</div>' +
-            '<span class="tv-leader-amount" style="color:#6EE7B7;">' + escapeHtml(formatBRL(lot.soldPrice)) + '</span>';
+        var statusKey = isSold ? 'sold' : (expired ? 'expired' : 'open');
+        if (domCache.statusKey !== statusKey) {
+          domCache.statusKey = statusKey;
+          var statusBadge = byId('tv-lot-status');
+          if (statusKey === 'sold') {
+            statusBadge.textContent = '🔨 VENDIDO';
+            statusBadge.className = 'status-badge sold';
+          } else if (statusKey === 'expired') {
+            statusBadge.textContent = 'TEMPO ESGOTADO';
+            statusBadge.className = 'status-badge expired';
+          } else {
+            statusBadge.textContent = 'EM ABERTO';
+            statusBadge.className = 'status-badge open';
+          }
+        }
+
+        var clueTxt = '"' + (lot.clue || '') + '"';
+        if (domCache.clueTxt !== clueTxt) {
+          domCache.clueTxt = clueTxt;
+          byId('tv-clue-text').textContent = clueTxt;
+        }
+
+        var revealSig = lot.revealed ? ('1|' + lot.type + '|' + (lot.secretItem || '')) : '0';
+        if (domCache.revealSig !== revealSig) {
+          domCache.revealSig = revealSig;
+          var closedBox = byId('tv-closed-box');
+          var revealBox = byId('tv-reveal-box');
+          if (lot.revealed) {
+            addClass(closedBox, 'hidden');
+            removeClass(revealBox, 'hidden');
+            var isPrank = lot.type === 'prank';
+            var rb = byId('tv-reveal-badge');
+            rb.textContent = isPrank ? '★ PEGADINHA REVELADA! ★' : '★ PRÊMIO BOM REVELADO! ★';
+            rb.className = 'reveal-badge ' + (isPrank ? 'prank' : 'good');
+            byId('tv-reveal-icon').innerHTML = isPrank ? SVG_REVEAL_PRANK : SVG_REVEAL_GOOD;
+            byId('tv-reveal-title').textContent = lot.secretItem || '';
+          } else {
+            removeClass(closedBox, 'hidden');
+            addClass(revealBox, 'hidden');
+          }
+        }
+
+        var cleanWinner = cleanTvName(lot.winnerName);
+        var stageWinnerSig = isSold ? ('1|' + cleanWinner + '|' + lot.soldPrice) : '0';
+        if (domCache.stageWinnerSig !== stageWinnerSig) {
+          domCache.stageWinnerSig = stageWinnerSig;
+          var stageWinEl = byId('tv-stage-winner');
+          if (isSold) {
+            stageWinEl.textContent = '👑 Ganhador(a): ' + cleanWinner + '  •  ' + formatBRL(lot.soldPrice);
+            removeClass(stageWinEl, 'hidden');
+          } else {
+            stageWinEl.textContent = '';
+            addClass(stageWinEl, 'hidden');
+          }
+        }
+
+        var antiKey = isSold ? 'sold' : (expired ? 'locked' : (roomData.antiSniping ? 'on' : 'off'));
+        if (domCache.antiKey !== antiKey) {
+          domCache.antiKey = antiKey;
+          var antiPill = byId('tv-antisnipe-pill');
+          if (antiKey === 'sold') {
+            antiPill.textContent = 'Martelo batido pelo leiloeiro';
+            antiPill.className = 'tv-pill-sm';
+          } else if (antiKey === 'locked') {
+            antiPill.textContent = 'Tempo esgotado — aguardando martelo!';
+            antiPill.className = 'tv-pill-sm locked';
+          } else if (antiKey === 'on') {
+            antiPill.textContent = '+5s anti-sniping ativo';
+            antiPill.className = 'tv-pill-sm';
+          } else {
+            antiPill.textContent = '+5s desativado';
+            antiPill.className = 'tv-pill-sm off';
+          }
+        }
+
+        updateTimerDisplayImmediate();
+
+        var leaderClass = '';
+        var leaderHtml = '';
+        if (isSold) {
+          leaderClass = 'sold';
+          leaderHtml =
+            '<div class="tv-winner-ribbon">' + SVG_TROPHY + '<span>GANHADOR(A) DO LOTE!</span></div>' +
+            '<div class="tv-winner-hero-name">👑 ' + escapeHtml(cleanWinner) + '</div>' +
+            '<div class="tv-winner-price-pill">🔨 ARREMATADO POR ' + escapeHtml(formatBRL(lot.soldPrice)) + '</div>';
         } else if (roomData.leaderId && roomData.currentBid > 0) {
-          var displayLeader = roomData.leaderCoId
-            ? (roomData.leaderName + ' + ' + roomData.leaderCoName)
-            : roomData.leaderName;
-          leaderCard.className = expired ? 'expired' : 'leading';
-          leaderCard.innerHTML =
+          var cleanL1 = cleanTvName(roomData.leaderName);
+          var cleanL2 = cleanTvName(roomData.leaderCoName);
+          var displayLeader = roomData.leaderCoId ? (cleanL1 + ' + ' + cleanL2) : cleanL1;
+          leaderClass = expired ? 'expired' : 'leading';
+          leaderHtml =
             '<div class="leader-meta">' +
               '<span class="tv-leader-kicker" style="color:' + (expired ? '#FECDD3' : 'var(--gold-light)') + ';">' +
                 (expired
-                  ? '🔒 ENCERRADO — VENCEDOR PROVISÓRIO'
-                  : '<span class="dot-live" style="margin-right:7px;"></span> 👑 MAIOR LANCE') +
+                  ? 'ENCERRADO — VENCEDOR PROVISÓRIO'
+                  : '<span class="dot-live" style="margin-right:7px;"></span> 👑 MAIOR LANCE ATUAL') +
               '</span>' +
               '<span class="tv-leader-name">' + escapeHtml(displayLeader) + '</span>' +
             '</div>' +
             '<span class="tv-leader-amount">' + escapeHtml(formatBRL(roomData.currentBid)) + '</span>';
         } else {
-          leaderCard.className = expired ? 'expired' : 'idle';
-          leaderCard.innerHTML = expired
-            ? '<div style="color:#FECDD3; font-size:1.3rem; font-weight:800;">🔒 Tempo esgotado sem lances</div>'
+          leaderClass = expired ? 'expired' : 'idle';
+          leaderHtml = expired
+            ? '<div style="color:#FECDD3; font-size:1.3rem; font-weight:800;">Tempo esgotado sem lances</div>'
             : '<div style="color:var(--text-muted); font-size:1.3rem; font-weight:800;">Aguardando o primeiro lance...</div>';
         }
 
-        var bidsList = byId('tv-bids-list');
+        var leaderCombined = leaderClass + '|' + leaderHtml;
+        var leaderCard = byId('tv-leader-card');
+        if (domCache.leaderCombined !== leaderCombined) {
+          domCache.leaderCombined = leaderCombined;
+          leaderCard.className = leaderClass;
+          leaderCard.innerHTML = leaderHtml;
+        }
+        if (flashLeader && leaderCard) {
+          removeClass(leaderCard, 'flash-bid');
+          void leaderCard.offsetWidth;
+          addClass(leaderCard, 'flash-bid');
+        }
+
         var rawBids = roomData.recentBids || [];
         var maxBids = rawBids.length < 5 ? rawBids.length : 5;
+        var bidsHtml = '';
         if (maxBids === 0) {
-          bidsList.innerHTML = '<div style="flex:1; display:flex; align-items:center; justify-content:center; color:var(--text-muted); font-size:1.1rem; font-weight:700; text-align:center;">Os lances aparecerão aqui ao vivo!</div>';
+          bidsHtml = '<div style="flex:1; display:flex; align-items:center; justify-content:center; color:var(--text-muted); font-size:1.1rem; font-weight:700; text-align:center;">Os lances aparecerão aqui ao vivo!</div>';
         } else {
-          var html = '';
-          var i, b;
+          var i, b, cleanBidder;
           for (i = 0; i < maxBids; i++) {
             b = rawBids[i];
-            html +=
+            cleanBidder = cleanTvName(b.bidderName);
+            bidsHtml +=
               '<div class="tv-bid-row' + (i === 0 ? ' newest' : '') + '">' +
-                '<span class="tv-bid-who">' + (i === 0 ? '👑 ' : '• ') + escapeHtml(b.bidderName) + '</span>' +
+                '<span class="tv-bid-who">' + (i === 0 ? '👑 ' : '• ') + escapeHtml(cleanBidder) + '</span>' +
                 '<span class="tv-bid-val">' + escapeHtml(formatBRL(b.amount)) + '</span>' +
               '</div>';
           }
-          bidsList.innerHTML = html;
+        }
+        if (domCache.bidsHtml !== bidsHtml) {
+          domCache.bidsHtml = bidsHtml;
+          byId('tv-bids-list').innerHTML = bidsHtml;
         }
 
         updateAudioBanner();
       }
 
-      /* ---------- Sincronização (Realtime opcional + Polling XHR automático) ---------- */
+      /* ---------- WebSocket Phoenix Nativo em ES5 (Broadcast <100ms + postgres_changes) ---------- */
+      function nextRef() {
+        wsRefCounter += 1;
+        return String(wsRefCounter);
+      }
+
+      function closeRealtimeWs() {
+        wsSubscribed = false;
+        if (wsHeartbeatTimer) {
+          window.clearInterval(wsHeartbeatTimer);
+          wsHeartbeatTimer = null;
+        }
+        if (wsReconnectTimer) {
+          window.clearTimeout(wsReconnectTimer);
+          wsReconnectTimer = null;
+        }
+        if (ws) {
+          var oldWs = ws;
+          ws = null;
+          try {
+            oldWs.onopen = null;
+            oldWs.onmessage = null;
+            oldWs.onerror = null;
+            oldWs.onclose = null;
+            oldWs.close();
+          } catch (e) {}
+        }
+      }
+
+      function connectRealtimeWs(code) {
+        closeRealtimeWs();
+        if (!window.WebSocket || !code) {
+          schedulePolling();
+          return;
+        }
+
+        var url = SUPABASE_WS_URL + '?apikey=' + encodeURIComponent(SUPABASE_KEY) + '&vsn=1.0.0';
+        var socket = null;
+        try {
+          socket = new window.WebSocket(url);
+        } catch (e) {
+          schedulePolling();
+          return;
+        }
+
+        ws = socket;
+        var topic = 'realtime:leilao-sync-' + code;
+        var joinRef = nextRef();
+
+        socket.onopen = function () {
+          if (ws !== socket || currentRoomCode !== code) return;
+          try {
+            socket.send(JSON.stringify({
+              topic: topic,
+              event: 'phx_join',
+              payload: {
+                config: {
+                  broadcast: { ack: false, self: false },
+                  presence: { key: '' },
+                  postgres_changes: [
+                    { event: 'UPDATE', schema: 'public', table: 'leilao_rooms', filter: 'room_code=eq.' + code },
+                    { event: 'DELETE', schema: 'public', table: 'leilao_rooms', filter: 'room_code=eq.' + code }
+                  ],
+                  private: false
+                },
+                access_token: SUPABASE_KEY
+              },
+              ref: joinRef,
+              join_ref: joinRef
+            }));
+          } catch (e) {}
+
+          if (wsHeartbeatTimer) window.clearInterval(wsHeartbeatTimer);
+          wsHeartbeatTimer = window.setInterval(function () {
+            if (ws === socket && socket.readyState === 1) {
+              try {
+                socket.send(JSON.stringify({
+                  topic: 'phoenix',
+                  event: 'heartbeat',
+                  payload: {},
+                  ref: nextRef()
+                }));
+              } catch (e) {}
+            }
+          }, 25000);
+        };
+
+        socket.onmessage = function (ev) {
+          if (ws !== socket || currentRoomCode !== code) return;
+          var msg = null;
+          try {
+            msg = JSON.parse(ev.data);
+          } catch (e) {
+            return;
+          }
+          if (!msg || !msg.event) return;
+
+          if (msg.event === 'phx_reply' && msg.ref === joinRef) {
+            if (msg.payload && msg.payload.status === 'ok') {
+              wsSubscribed = true;
+              setLiveDot(true);
+              schedulePolling();
+              refreshRoom();
+            }
+            return;
+          }
+
+          if (msg.event === 'broadcast' && msg.payload && msg.payload.event === 'room_sync') {
+            var inner = msg.payload.payload;
+            if (!inner) return;
+            if (inner.deleted) {
+              showToast('Esta sala foi encerrada ou removida.', 'error');
+              leaveTv();
+              return;
+            }
+            if (inner.room) {
+              setLiveDot(true);
+              if (inner.server_now_ms !== null && inner.server_now_ms !== undefined) {
+                syncServerClock(inner.server_now_ms);
+              }
+              applyRoomSnapshot(mapRoomRow(inner.room));
+            }
+            return;
+          }
+
+          if (msg.event === 'postgres_changes' && msg.payload && msg.payload.data) {
+            var pgData = msg.payload.data;
+            var evType = String(pgData.type || '').toUpperCase();
+            if (evType === 'DELETE') {
+              showToast('Esta sala foi removida.', 'error');
+              leaveTv();
+              return;
+            }
+            if ((evType === 'UPDATE' || evType === 'INSERT') && pgData.record) {
+              setLiveDot(true);
+              applyRoomSnapshot(mapRoomRow(pgData.record));
+            }
+          }
+        };
+
+        function handleDisconnect() {
+          if (ws !== socket) return;
+          ws = null;
+          wsSubscribed = false;
+          if (wsHeartbeatTimer) {
+            window.clearInterval(wsHeartbeatTimer);
+            wsHeartbeatTimer = null;
+          }
+          if (!currentRoomCode || currentRoomCode !== code) return;
+          schedulePolling();
+          if (wsReconnectTimer) window.clearTimeout(wsReconnectTimer);
+          wsReconnectTimer = window.setTimeout(function () {
+            if (currentRoomCode === code) connectRealtimeWs(code);
+          }, 2000);
+        }
+
+        socket.onerror = handleDisconnect;
+        socket.onclose = handleDisconnect;
+      }
+
+      /* ---------- Polling XHR (25s segurança quando WS ativo | 2.5s se WS cair) ---------- */
       function refreshRoom() {
         if (!currentRoomCode || isPollingInFlight) return;
         isPollingInFlight = true;
@@ -844,7 +1209,7 @@
           if (String(errMsg || '').indexOf('SALA_NAO_ENCONTRADA') !== -1) {
             showToast('Esta sala foi encerrada ou removida.', 'error');
             leaveTv();
-          } else {
+          } else if (!wsSubscribed) {
             setLiveDot(false);
           }
         });
@@ -852,7 +1217,7 @@
 
       function schedulePolling() {
         if (pollingInterval) window.clearInterval(pollingInterval);
-        var waitMs = realtimeSubscribed ? 15000 : 1000;
+        var waitMs = wsSubscribed ? 25000 : 2500;
         pollingInterval = window.setInterval(function () {
           if (currentRoomCode) refreshRoom();
         }, waitMs);
@@ -860,83 +1225,40 @@
 
       function startTimerLoop() {
         if (timerUiInterval) window.clearInterval(timerUiInterval);
+        lastTimerText = '';
+        lastUrgentFlag = null;
         timerUiInterval = window.setInterval(function () {
           if (!roomData) return;
+          var lot = roomData.lots[roomData.currentLotIndex] || roomData.lots[0];
+          var isSold = Boolean(lot && lot.status === 'sold');
+          updateTimerDisplayImmediate();
+
+          if (isSold) return;
+
           var ms = getRemainingMs(roomData, serverOffsetMs);
           var info = formatTimer(ms);
           var expired = isTimerExpired(roomData, serverOffsetMs);
-          var urgent10 = Boolean(roomData.timerEndAt && info.sec <= 10);
-
-          var disp = byId('tv-timer-display');
-          var card = byId('tv-timer-card');
-          if (disp) {
-            disp.textContent = info.text;
-            toggleClass(disp, 'urgent', urgent10);
-          }
-          if (card) toggleClass(card, 'urgent', urgent10);
 
           if (expired && !lastExpiredFlag) {
             lastExpiredFlag = true;
             playGavelSound();
-            renderTv();
+            renderTv(false);
           } else if (!expired && lastExpiredFlag) {
             lastExpiredFlag = false;
-            renderTv();
+            renderTv(false);
           }
 
           if (roomData.timerEndAt && info.sec <= 10 && info.sec > 0 && info.sec !== lastBeepSec) {
             lastBeepSec = info.sec;
             playTickSound();
           }
-        }, 200);
+        }, 250);
       }
 
       function subscribeToRoom(code) {
-        realtimeSubscribed = false;
-        if (roomChannel && sb) {
-          try { sb.removeChannel(roomChannel); } catch (e) {}
-          roomChannel = null;
-        }
         currentRoomCode = code;
         setLiveDot(true);
-
-        if (sb && typeof sb.channel === 'function') {
-          try {
-            roomChannel = sb
-              .channel('leilao-tv-' + code)
-              .on('postgres_changes', {
-                event: 'UPDATE',
-                schema: 'public',
-                table: 'leilao_rooms',
-                filter: 'room_code=eq.' + code
-              }, function (payload) {
-                if (payload && payload.new) applyRoomSnapshot(mapRoomRow(payload.new));
-              })
-              .on('postgres_changes', {
-                event: 'DELETE',
-                schema: 'public',
-                table: 'leilao_rooms',
-                filter: 'room_code=eq.' + code
-              }, function () {
-                showToast('Esta sala foi removida.', 'error');
-                leaveTv();
-              })
-              .subscribe(function (status) {
-                if (status === 'SUBSCRIBED') {
-                  realtimeSubscribed = true;
-                  setLiveDot(true);
-                  schedulePolling();
-                  refreshRoom();
-                } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
-                  realtimeSubscribed = false;
-                  schedulePolling();
-                }
-              });
-          } catch (e) {
-            realtimeSubscribed = false;
-          }
-        }
-
+        connectRealtimeWs(code);
         schedulePolling();
         startTimerLoop();
         try {
@@ -952,7 +1274,7 @@
         var btn = byId('btn-open-tv');
         if (btn) {
           btn.disabled = busy;
-          btn.textContent = busy ? '⏳ Conectando...' : '📺 Conectar Telão da TV';
+          btn.textContent = busy ? 'CONECTANDO...' : 'CONECTAR TELÃO DA TV';
         }
       }
 
@@ -991,6 +1313,8 @@
           syncServerClock(data.server_now_ms);
           soundEnabled = true;
           currentRoomCode = code;
+          roomData = null;
+          domCache = {};
           saveSession(code);
           showScreen('screen-tv');
           applyRoomSnapshot(mapRoomRow(data.room));
@@ -1008,18 +1332,17 @@
       }
 
       function leaveTv() {
-        realtimeSubscribed = false;
-        if (roomChannel && sb) {
-          try { sb.removeChannel(roomChannel); } catch (e) {}
-          roomChannel = null;
-        }
+        closeRealtimeWs();
         if (timerUiInterval) { window.clearInterval(timerUiInterval); timerUiInterval = null; }
         if (pollingInterval) { window.clearInterval(pollingInterval); pollingInterval = null; }
         clearSession();
         currentRoomCode = null;
         roomData = null;
+        domCache = {};
         lastKnownLotIdx = -1;
         lastExpiredFlag = false;
+        lastTimerText = '';
+        lastUrgentFlag = null;
         showJoinError('');
         updateAudioBanner();
         showScreen('screen-tv-join');
@@ -1070,6 +1393,7 @@
         byId('btn-tv-sound').addEventListener('click', function () {
           soundEnabled = !soundEnabled;
           if (soundEnabled) ensureAudio();
+          domCache.soundEnabled = soundEnabled;
           byId('btn-tv-sound').textContent = soundEnabled ? '🔊' : '🔇';
           updateAudioBanner();
         });
@@ -1092,7 +1416,7 @@
         byId('btn-tv-exit').addEventListener('click', leaveTv);
 
         var unlockAudio = function () {
-          if (currentRoomCode && soundEnabled) {
+          if (currentRoomCode && soundEnabled && !isAudioRunning()) {
             ensureAudio();
             updateAudioBanner();
           }
@@ -1103,6 +1427,7 @@
 
         document.addEventListener('visibilitychange', function () {
           if (document.visibilityState === 'visible' && currentRoomCode) {
+            if (!wsSubscribed) connectRealtimeWs(currentRoomCode);
             refreshRoom();
           }
         });
@@ -1113,23 +1438,13 @@
         initConfetti();
         bindEvents();
 
-        try {
-          if (window.supabase && typeof window.supabase.createClient === 'function') {
-            sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
-              auth: { persistSession: false, autoRefreshToken: false }
-            });
-          }
-        } catch (e) {
-          sb = null;
-        }
-
         var statusTxt = byId('auth-status-text');
         var dot = byId('auth-dot');
         if (dot) dot.style.background = '#10B981';
         if (statusTxt) {
-          statusTxt.textContent = sb
-            ? 'Pronto para conectar na TV! (Tempo real)'
-            : 'Pronto para conectar na TV! (Modo Smart TV)';
+          statusTxt.textContent = window.WebSocket
+            ? 'Conectado em tempo real! Pronto para abrir a sala.'
+            : 'Pronto para conectar na TV!';
         }
 
         var salaParam = (getQueryParam('sala') || getQueryParam('tv') || '').replace(/\D/g, '').slice(0, 4);

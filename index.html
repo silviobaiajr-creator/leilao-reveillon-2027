@@ -32,6 +32,25 @@
           <button type="button" class="bal-pill" data-bal="500">B$ 500</button>
           <button type="button" class="bal-pill" data-bal="1000">B$ 1.000</button>
         </div>
+        <div class="inline-input-group" style="margin-top:6px;">
+          <span class="inline-affix">B$</span>
+          <input id="setup-custom-balance" type="number" min="1" max="1000000" step="1" inputmode="numeric" value="100" placeholder="Outro valor em Baias" />
+        </div>
+      </div>
+
+      <div>
+        <span class="field-label">⏱️ Tempo padrão de cada lote (5s a 600s)</span>
+        <div class="bal-selector" id="setup-timer-selector">
+          <button type="button" class="bal-pill" data-sec="15">15s</button>
+          <button type="button" class="bal-pill selected" data-sec="30">30s</button>
+          <button type="button" class="bal-pill" data-sec="45">45s</button>
+          <button type="button" class="bal-pill" data-sec="60">60s</button>
+        </div>
+        <div class="inline-input-group" style="margin-top:6px;">
+          <input id="setup-custom-timer" type="number" min="5" max="600" step="1" inputmode="numeric" value="30" placeholder="Tempo em segundos" />
+          <span class="inline-affix">seg</span>
+          <span id="setup-timer-preview" class="inline-affix" style="color:var(--text-muted); font-size:0.74rem;">(00:30)</span>
+        </div>
       </div>
 
       <div>
@@ -91,7 +110,7 @@
       <div class="timer-strip">
         <button id="btn-t30" type="button" class="btn-mini">30s</button>
         <button id="btn-t60" type="button" class="btn-mini hide-sm">60s</button>
-        <span id="host-timer-display">00:30</span>
+        <button id="host-timer-display" type="button" title="Clique para definir qualquer tempo restante (5s a 600s)">00:30</button>
         <button id="btn-t-toggle" type="button" class="btn-mini active-on" title="Iniciar / Pausar">▶</button>
         <button id="btn-t-reset" type="button" class="btn-mini" title="Resetar tempo e destravar lances">↺</button>
         <button id="btn-t-antisnipe" type="button" class="btn-mini active-on hide-sm" title="Prorrogação automática +5s">+5s</button>
@@ -341,6 +360,39 @@
   </div>
 
   <!-- =========================================================================
+       MODAL: CONFIGURAR TEMPO RESTANTE (5s A 600s)
+       ========================================================================= -->
+  <div id="modal-custom-timer" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:440px;">
+      <div class="modal-header">
+        <h3 class="modal-title">⏱️ Configurar Tempo Restante</h3>
+        <button id="btn-close-custom-timer" type="button" class="btn-close">✕</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size:0.8rem; color:var(--text-muted);">Escolha um atalho ou digite qualquer duração entre 5 e 600 segundos (10 min). Atualiza na hora na TV e nos celulares.</p>
+        <div style="display:flex; flex-wrap:wrap; gap:6px;">
+          <button type="button" class="btn-quick timer-preset-btn" data-sec="15" style="flex:1; min-width:54px;">15s</button>
+          <button type="button" class="btn-quick timer-preset-btn" data-sec="20" style="flex:1; min-width:54px;">20s</button>
+          <button type="button" class="btn-quick timer-preset-btn" data-sec="30" style="flex:1; min-width:54px;">30s</button>
+          <button type="button" class="btn-quick timer-preset-btn" data-sec="45" style="flex:1; min-width:54px;">45s</button>
+          <button type="button" class="btn-quick timer-preset-btn" data-sec="60" style="flex:1; min-width:54px;">60s</button>
+          <button type="button" class="btn-quick timer-preset-btn" data-sec="90" style="flex:1; min-width:54px;">90s</button>
+          <button type="button" class="btn-quick timer-preset-btn" data-sec="120" style="flex:1; min-width:54px;">120s</button>
+        </div>
+        <div class="inline-input-group">
+          <input id="custom-timer-input" type="number" min="5" max="600" step="1" inputmode="numeric" value="30" />
+          <span class="inline-affix">seg</span>
+          <span id="custom-timer-preview" class="inline-affix" style="color:var(--text-muted);">(00:30)</span>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-custom-timer-pause" type="button" class="btn-secondary-dark" style="flex:1;">⏸ Definir Pausado</button>
+        <button id="btn-custom-timer-start" type="button" class="btn-primary-gold" style="flex:1;">▶ Aplicar e Iniciar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
        MODAL: CONFIGURAÇÕES DA SALA ATIVA
        ========================================================================= -->
   <div id="modal-config" class="modal-backdrop hidden">
@@ -350,7 +402,7 @@
         <button id="btn-close-config" type="button" class="btn-close">✕</button>
       </div>
       <div class="tabs-bar">
-        <button type="button" class="cfg-tab active" data-tab="cfg-general">🔧 Saldo &amp; Reset</button>
+        <button type="button" class="cfg-tab active" data-tab="cfg-general">🔧 Saldo, Tempo &amp; Reset</button>
         <button type="button" class="cfg-tab" data-tab="cfg-players">👥 Participantes</button>
         <button type="button" class="cfg-tab" data-tab="cfg-lots">🎁 Lotes (<span id="cfg-lots-count">10</span>)</button>
       </div>
@@ -364,7 +416,34 @@
               <button type="button" class="btn-secondary-dark cfg-bal-btn" data-bal="500">B$ 500</button>
               <button type="button" class="btn-secondary-dark cfg-bal-btn" data-bal="1000">B$ 1.000</button>
             </div>
-            <span style="font-size:0.74rem; color:var(--text-muted);">Define o saldo para novos jogadores e ao clicar em "Resetar Leilão".</span>
+            <div class="field-row" style="margin-top:2px;">
+              <div class="inline-input-group" style="flex:1;">
+                <span class="inline-affix">B$</span>
+                <input id="cfg-custom-bal-input" type="number" min="1" max="1000000" step="1" inputmode="numeric" placeholder="Outro valor" />
+              </div>
+              <button id="btn-cfg-apply-bal" type="button" class="btn-primary-gold" style="width:auto; padding:8px 14px; font-size:0.8rem;">💾 Aplicar Saldo</button>
+            </div>
+            <span style="font-size:0.74rem; color:var(--text-muted);">Define o saldo para novos participantes e ao clicar em "Resetar Leilão". Para alterar quem já entrou, use a aba Participantes.</span>
+          </div>
+          <div class="cfg-row">
+            <label style="font-size:0.8rem; font-weight:800; color:var(--gold-light);">⏱️ Tempo Padrão / Tempo Restante (5s a 600s)</label>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button type="button" class="btn-secondary-dark cfg-timer-btn" data-sec="15">15s</button>
+              <button type="button" class="btn-secondary-dark cfg-timer-btn" data-sec="30">30s</button>
+              <button type="button" class="btn-secondary-dark cfg-timer-btn" data-sec="45">45s</button>
+              <button type="button" class="btn-secondary-dark cfg-timer-btn" data-sec="60">60s</button>
+              <button type="button" class="btn-secondary-dark cfg-timer-btn" data-sec="90">90s</button>
+              <button type="button" class="btn-secondary-dark cfg-timer-btn" data-sec="120">120s</button>
+            </div>
+            <div class="field-row" style="margin-top:2px; flex-wrap:wrap;">
+              <div class="inline-input-group" style="flex:1; min-width:130px;">
+                <input id="cfg-custom-timer-input" type="number" min="5" max="600" step="1" inputmode="numeric" value="30" />
+                <span class="inline-affix">seg</span>
+              </div>
+              <button id="btn-cfg-timer-pause" type="button" class="btn-secondary-dark">⏸ Salvar Tempo</button>
+              <button id="btn-cfg-timer-start" type="button" class="btn-primary-gold" style="width:auto; padding:8px 14px; font-size:0.8rem;">▶ Aplicar e Iniciar</button>
+            </div>
+            <span style="font-size:0.74rem; color:var(--text-muted);">Atualiza a duração padrão dos lotes e o tempo restante na TV e celulares imediatamente.</span>
           </div>
           <div class="cfg-row" style="border-color:rgba(244,63,94,0.4); background:rgba(136,19,55,0.2);">
             <strong style="color:#FDA4AF; font-size:0.88rem;">Resetar Leilão</strong>
@@ -465,7 +544,94 @@
 
     let sb = null;
     let initialBalance = 100;
+    let initialTimerSeconds = 30;
     let preLots = S.DEFAULT_LOTS.map(l => ({ ...l }));
+
+    function clampBalance(v) {
+      const n = Math.floor(Number(v));
+      if (!Number.isFinite(n) || n < 1) return null;
+      return Math.min(1000000, n);
+    }
+
+    function clampTimerSeconds(v) {
+      const n = Math.floor(Number(v));
+      if (!Number.isFinite(n) || n < 5 || n > 600) return null;
+      return n;
+    }
+
+    function formatSecPreview(sec) {
+      const valid = clampTimerSeconds(sec);
+      if (valid === null) return '(5–600s)';
+      return `(${S.formatTimer(valid * 1000).text})`;
+    }
+
+    function syncSetupBalanceUI(val) {
+      initialBalance = val;
+      const inp = document.getElementById('setup-custom-balance');
+      if (inp && Number(inp.value) !== val) inp.value = String(val);
+      document.querySelectorAll('#setup-bal-selector .bal-pill').forEach(b => {
+        b.classList.toggle('selected', Number(b.dataset.bal) === val);
+      });
+    }
+
+    function syncSetupTimerUI(sec) {
+      initialTimerSeconds = sec;
+      const inp = document.getElementById('setup-custom-timer');
+      if (inp && Number(inp.value) !== sec) inp.value = String(sec);
+      const prev = document.getElementById('setup-timer-preview');
+      if (prev) prev.textContent = formatSecPreview(sec);
+      document.querySelectorAll('#setup-timer-selector .bal-pill').forEach(b => {
+        b.classList.toggle('selected', Number(b.dataset.sec) === sec);
+      });
+    }
+
+    function renderConfigGeneralState() {
+      if (!roomData) return;
+      const balInp = document.getElementById('cfg-custom-bal-input');
+      if (balInp) balInp.value = String(roomData.startingBalance || 100);
+      document.querySelectorAll('.cfg-bal-btn').forEach(b => {
+        b.classList.toggle('selected', Number(b.dataset.bal) === Number(roomData.startingBalance));
+      });
+      const timerInp = document.getElementById('cfg-custom-timer-input');
+      if (timerInp) timerInp.value = String(roomData.timerDuration || 30);
+      document.querySelectorAll('.cfg-timer-btn').forEach(b => {
+        b.classList.toggle('selected', Number(b.dataset.sec) === Number(roomData.timerDuration));
+      });
+    }
+
+    async function applyStartingBalance(rawVal) {
+      const bal = clampBalance(rawVal);
+      if (bal === null) {
+        S.showToast('Informe um saldo inicial válido (mínimo B$ 1).', 'warn');
+        return false;
+      }
+      const res = await hostAction('set_starting_balance', { balance: bal });
+      if (res) {
+        renderConfigGeneralState();
+        S.showToast(`💰 Saldo inicial padrão definido para ${S.formatBRL(bal)}.`, 'success');
+        return true;
+      }
+      return false;
+    }
+
+    async function applyCustomTimer(rawVal, autoStart) {
+      const sec = clampTimerSeconds(rawVal);
+      if (sec === null) {
+        S.showToast('Informe um tempo entre 5 e 600 segundos.', 'warn');
+        return false;
+      }
+      const res = await hostAction('set_timer', { seconds: sec, autoStart: Boolean(autoStart) });
+      if (res) {
+        document.getElementById('modal-custom-timer').classList.add('hidden');
+        if (!document.getElementById('modal-config').classList.contains('hidden')) {
+          renderConfigGeneralState();
+        }
+        const { text } = S.formatTimer(sec * 1000);
+        S.showToast(`⏱️ Tempo definido para ${text} (${autoStart ? 'iniciado' : 'pausado'}).`, 'success');
+        return true;
+      }
+      return false;
+    }
 
     let currentRoomCode = null;
     let currentHostPin = null;
@@ -650,6 +816,19 @@
         S.showToast('O PIN deve ter exatamente 4 dígitos numéricos (ou deixe vazio).', 'warn');
         return;
       }
+      const bal = clampBalance(document.getElementById('setup-custom-balance').value);
+      if (bal === null) {
+        S.showToast('Informe um saldo inicial válido (mínimo B$ 1).', 'warn');
+        return;
+      }
+      const sec = clampTimerSeconds(document.getElementById('setup-custom-timer').value);
+      if (sec === null) {
+        S.showToast('Informe um tempo padrão entre 5 e 600 segundos.', 'warn');
+        return;
+      }
+      initialBalance = bal;
+      initialTimerSeconds = sec;
+
       const btn = document.getElementById('btn-create-room');
       btn.disabled = true;
       try {
@@ -667,17 +846,31 @@
         S.SoundFX.enabled = false; // Mudo por padrão no controle (som fica na TV)
         secretLots = Array.isArray(data.secret_lots) ? data.secret_lots : [];
 
-        if (initialBalance !== 100) {
-          await sb.rpc('leilao_host_action', {
+        if (bal !== 100) {
+          const balRes = await sb.rpc('leilao_host_action', {
             p_room_code: currentRoomCode,
             p_host_pin: currentHostPin,
             p_action: 'set_starting_balance',
-            p_payload: { balance: initialBalance }
+            p_payload: { balance: bal }
           });
-          const refreshed = await sb.rpc('leilao_get_room', { p_room_code: currentRoomCode });
-          if (refreshed.data) {
-            syncServerClock(refreshed.data.server_now_ms);
-            data.room = refreshed.data.room;
+          if (balRes.error) throw balRes.error;
+          if (balRes.data?.room) {
+            syncServerClock(balRes.data.server_now_ms);
+            data.room = balRes.data.room;
+          }
+        }
+
+        if (sec !== 30) {
+          const timerRes = await sb.rpc('leilao_host_action', {
+            p_room_code: currentRoomCode,
+            p_host_pin: currentHostPin,
+            p_action: 'set_timer',
+            p_payload: { seconds: sec, autoStart: false }
+          });
+          if (timerRes.error) throw timerRes.error;
+          if (timerRes.data?.room) {
+            syncServerClock(timerRes.data.server_now_ms);
+            data.room = timerRes.data.room;
           }
         }
 
@@ -1063,6 +1256,7 @@
       if (!roomData) return;
       draftLots = (secretLots.length ? secretLots : roomData.lots).map(l => ({ ...l }));
       document.getElementById('cfg-lots-count').textContent = String(draftLots.length);
+      renderConfigGeneralState();
       renderConfigPlayers();
       renderLotsEditor('cfg-lots-list', draftLots, 'cfg');
     }
@@ -1119,10 +1313,25 @@
 
     // --- EVENTOS ---
     document.querySelectorAll('#setup-bal-selector .bal-pill').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('#setup-bal-selector .bal-pill').forEach(b => b.classList.remove('selected'));
-        btn.classList.add('selected');
-        initialBalance = Number(btn.dataset.bal) || 100;
+      btn.addEventListener('click', () => syncSetupBalanceUI(Number(btn.dataset.bal) || 100));
+    });
+    document.getElementById('setup-custom-balance').addEventListener('input', (e) => {
+      const val = clampBalance(e.target.value);
+      if (val !== null) initialBalance = val;
+      document.querySelectorAll('#setup-bal-selector .bal-pill').forEach(b => {
+        b.classList.toggle('selected', Number(b.dataset.bal) === val);
+      });
+    });
+
+    document.querySelectorAll('#setup-timer-selector .bal-pill').forEach(btn => {
+      btn.addEventListener('click', () => syncSetupTimerUI(Number(btn.dataset.sec) || 30));
+    });
+    document.getElementById('setup-custom-timer').addEventListener('input', (e) => {
+      const val = clampTimerSeconds(e.target.value);
+      if (val !== null) initialTimerSeconds = val;
+      document.getElementById('setup-timer-preview').textContent = formatSecPreview(e.target.value);
+      document.querySelectorAll('#setup-timer-selector .bal-pill').forEach(b => {
+        b.classList.toggle('selected', Number(b.dataset.sec) === val);
       });
     });
 
@@ -1235,6 +1444,32 @@
       showSecretInHost = !showSecretInHost;
       renderHost();
     });
+
+    document.getElementById('host-timer-display').addEventListener('click', () => {
+      if (!roomData) return;
+      const curSec = clampTimerSeconds(roomData.timerDuration) || 30;
+      const inp = document.getElementById('custom-timer-input');
+      inp.value = String(curSec);
+      document.getElementById('custom-timer-preview').textContent = formatSecPreview(curSec);
+      document.getElementById('modal-custom-timer').classList.remove('hidden');
+      setTimeout(() => { inp.focus(); inp.select(); }, 40);
+    });
+    document.getElementById('btn-close-custom-timer').addEventListener('click', () => document.getElementById('modal-custom-timer').classList.add('hidden'));
+    document.querySelectorAll('#modal-custom-timer .timer-preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const sec = Number(btn.dataset.sec) || 30;
+        document.getElementById('custom-timer-input').value = String(sec);
+        document.getElementById('custom-timer-preview').textContent = formatSecPreview(sec);
+      });
+    });
+    document.getElementById('custom-timer-input').addEventListener('input', (e) => {
+      document.getElementById('custom-timer-preview').textContent = formatSecPreview(e.target.value);
+    });
+    document.getElementById('custom-timer-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); applyCustomTimer(e.target.value, true); }
+    });
+    document.getElementById('btn-custom-timer-pause').addEventListener('click', () => applyCustomTimer(document.getElementById('custom-timer-input').value, false));
+    document.getElementById('btn-custom-timer-start').addEventListener('click', () => applyCustomTimer(document.getElementById('custom-timer-input').value, true));
 
     document.getElementById('btn-t30').addEventListener('click', () => hostAction('set_timer', { seconds: 30, autoStart: true }));
     document.getElementById('btn-t60').addEventListener('click', () => hostAction('set_timer', { seconds: 60, autoStart: true }));
@@ -1352,11 +1587,27 @@
       });
     });
     document.querySelectorAll('.cfg-bal-btn').forEach(btn => {
-      btn.addEventListener('click', async () => {
-        const bal = Number(btn.dataset.bal);
-        if (await hostAction('set_starting_balance', { balance: bal })) S.showToast(`Saldo inicial padrão definido para ${S.formatBRL(bal)}.`, 'info');
+      btn.addEventListener('click', () => applyStartingBalance(btn.dataset.bal));
+    });
+    document.getElementById('btn-cfg-apply-bal').addEventListener('click', () => applyStartingBalance(document.getElementById('cfg-custom-bal-input').value));
+    document.getElementById('cfg-custom-bal-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); applyStartingBalance(e.target.value); }
+    });
+    document.querySelectorAll('.cfg-timer-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.getElementById('cfg-custom-timer-input').value = btn.dataset.sec;
+        document.querySelectorAll('.cfg-timer-btn').forEach(b => b.classList.toggle('selected', b === btn));
       });
     });
+    document.getElementById('cfg-custom-timer-input').addEventListener('input', (e) => {
+      const val = clampTimerSeconds(e.target.value);
+      document.querySelectorAll('.cfg-timer-btn').forEach(b => b.classList.toggle('selected', Number(b.dataset.sec) === val));
+    });
+    document.getElementById('cfg-custom-timer-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); applyCustomTimer(e.target.value, true); }
+    });
+    document.getElementById('btn-cfg-timer-pause').addEventListener('click', () => applyCustomTimer(document.getElementById('cfg-custom-timer-input').value, false));
+    document.getElementById('btn-cfg-timer-start').addEventListener('click', () => applyCustomTimer(document.getElementById('cfg-custom-timer-input').value, true));
     document.getElementById('btn-reset-ask').addEventListener('click', () => document.getElementById('btn-reset-confirm').classList.remove('hidden'));
     document.getElementById('btn-reset-confirm').addEventListener('click', async () => {
       const res = await hostAction('reset_auction');

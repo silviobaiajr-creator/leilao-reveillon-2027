@@ -5,7 +5,7 @@ Aplicação web multiplayer em tempo real com **3 URLs independentes** (uma para
 ## Os 3 links ao vivo (GitHub Pages)
 1. **🎙️ Leiloeiro (tela principal — só para você):**
    https://silviobaiajr-creator.github.io/leilao-reveillon-2027/
-   - Abre direto a tela limpa para **configurar e criar a sala** (saldo inicial, PIN opcional e edição prévia dos lotes).
+   - Abre direto a tela limpa para **configurar e criar a sala** (saldo inicial livre de `B$ 1` a `B$ 1.000.000`, tempo padrão de `5s` a `600s`, PIN opcional e edição prévia dos lotes).
    - No rodapé tem um link discreto para retomar uma sala já criada (código + PIN).
    - Dentro da sala: botão **📲 WhatsApp** (1 clique), **QR Code**, link da TV, cola secreta do prêmio, placas manuais, consórcio, cronômetro, configurações e impressão A4.
 2. **📺 Telão da TV (somente leitura — sem PIN e sem configurações):**
@@ -20,7 +20,7 @@ Aplicação web multiplayer em tempo real com **3 URLs independentes** (uma para
 
 ## Dinâmica do cronômetro (Opção 2)
 - Enquanto o tempo está parado (`00:30` sem iniciar), os lances estão liberados normalmente (ideal enquanto você lê a dica).
-- Ao iniciar o tempo (`30s` / `60s`), todo lance nos últimos **5 segundos** renova o relógio para **`00:05`** (anti-sniping).
+- Ao iniciar o tempo (qualquer duração de **`5s` a `600s`** configurável na criação da sala, clicando no relógio da barra superior ou em **⚙️ Config**), todo lance nos últimos **5 segundos** renova o relógio para **`00:05`** (anti-sniping).
 - Quando o relógio chega em **`00:00`**, os lances são **travados automaticamente no banco e nos celulares** (`TEMPO_ESGOTADO`), aguardando o leiloeiro clicar em **🔨 VENDIDO!** (ou reiniciar o tempo em `↺`).
 
 ## Limpeza e reset total

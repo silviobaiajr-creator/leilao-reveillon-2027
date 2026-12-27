@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Entrar no Leilão — Réveillon 2027</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.min.js"></script>
+  <script src="shared.js"></script>
+</head>
+<body>
+  <div id="toast-wrap"></div>
+
+  <!-- =========================================================================
+       ENTRADA LIMPA DO PARTICIPANTE (SEM NADA DE LEILOEIRO OU TV)
+       ========================================================================= -->
+  <section id="screen-player-join" class="screen center-screen">
+    <div class="hero-header">
+      <div class="hero-badge cyan">📱 Participante</div>
+      <h1 class="hero-title">Leilão às Cegas — 2027</h1>
+      <p class="hero-sub">Escolha seu nome e avatar para dar lances ao vivo pelo celular!</p>
+    </div>
+
+    <div class="setup-card cyan">
+      <!-- Exibido quando o link já vem com ?sala=XXXX (QR Code / WhatsApp) -->
+      <div id="sala-locked-wrap" class="sala-locked-banner hidden">
+        <div>
+          <div style="font-size:0.66rem; font-weight:900; text-transform:uppercase; letter-spacing:0.12em; color:#A5F3FC;">Conectando na sala</div>
+          <div id="sala-locked-code" class="sala-locked-code">----</div>
+        </div>
+        <button id="btn-change-sala" type="button" class="btn-secondary-dark" style="padding:5px 10px; font-size:0.74rem;">trocar</button>
+      </div>
+
+      <!-- Exibido quando o usuário abre entrar.html sem código -->
+      <div id="sala-input-wrap">
+        <label for="join-room-code" class="field-label" style="color:#67E8F9;">Código da sala (4 dígitos)</label>
+        <input id="join-room-code" type="text" maxlength="4" inputmode="numeric" placeholder="Ex: 4829" class="input-dark" style="font-family:var(--font-mono); text-align:center; letter-spacing:0.2em; font-size:1.15rem;" />
+      </div>
+
+      <div>
+        <label for="join-player-name" class="field-label" style="color:#67E8F9;">Seu nome</label>
+        <input id="join-player-name" type="text" maxlength="20" placeholder="Ex: Tia Maria" class="input-dark" />
+      </div>
+
+      <div>
+        <span class="field-label muted">Escolha seu avatar</span>
+        <div id="lobby-emoji-picker" class="emoji-picker">
+          <button type="button" class="emoji-btn selected" data-emoji="🥂">🥂</button>
+          <button type="button" class="emoji-btn" data-emoji="🎉">🎉</button>
+          <button type="button" class="emoji-btn" data-emoji="⭐">⭐</button>
+          <button type="button" class="emoji-btn" data-emoji="🍀">🍀</button>
+          <button type="button" class="emoji-btn" data-emoji="🎩">🎩</button>
+          <button type="button" class="emoji-btn" data-emoji="👑">👑</button>
+          <button type="button" class="emoji-btn" data-emoji="🎁">🎁</button>
+          <button type="button" class="emoji-btn" data-emoji="🚀">🚀</button>
+        </div>
+      </div>
+
+      <button id="btn-join-player" type="button" class="btn-primary-cyan">🚀 Entrar no Leilão</button>
+    </div>
+
+    <div class="auth-status-pill">
+      <span class="dot-live" id="auth-dot"></span>
+      <span id="auth-status-text">Conectando...</span>
+    </div>
+  </section>
+
+  <!-- =========================================================================
+       TELA DE LANCES DO PARTICIPANTE (DICA COMPACTA + 8 BOTÕES GRANDES 2×4)
+       ========================================================================= -->
+  <section id="screen-player" class="screen hidden">
+    <div class="player-top-bar">
+      <div class="player-id-info">
+        <span id="player-my-avatar" class="player-avatar-big">🥂</span>
+        <div style="min-width:0;">
+          <div id="player-my-name" class="player-name-txt">Participante</div>
+          <div class="player-room-txt">
+            <span class="dot-live" id="player-live-dot" style="width:7px;height:7px;"></span>
+            <span id="player-room-badge">SALA ---- • AO VIVO</span>
+          </div>
+        </div>
+      </div>
+      <button id="btn-player-exit" type="button" class="btn-secondary-dark" style="padding:6px 10px; font-size:0.74rem;">Sair</button>
+    </div>
+
+    <div class="player-balance-box">
+      <div>
+        <div class="pb-label">Meu Saldo Disponível</div>
+        <div id="player-my-balance">R$ 100</div>
+      </div>
+      <span id="player-my-wins">🏆 0</span>
+    </div>
+
+    <!-- Dica compacta (espaço normal) -->
+    <div class="player-lot-card">
+      <div class="pl-header">
+        <span id="player-lot-num" style="font-weight:900; font-size:0.82rem; color:var(--gold-light);">Lote 1 de 10</span>
+        <span id="player-timer">00:30</span>
+      </div>
+      <div id="player-clue-text">Carregando dica...</div>
+      <div id="player-revealed-card" class="hidden">
+        <div id="player-revealed-badge" style="font-size:0.68rem; font-weight:900; color:var(--gold-light);"></div>
+        <div id="player-revealed-item" style="font-weight:900; font-size:0.95rem; color:#fff; margin-top:2px;"></div>
+      </div>
+    </div>
+
+    <div id="player-status-banner" class="idle">Aguardando primeiro lance...</div>
+
+    <!-- DESTAQUE: 8 botões rápidos grandes (2×4) -->
+    <div class="player-quick-grid" id="player-quick-grid">
+      <button type="button" class="p-bid-btn" data-inc="1"><span class="p-bid-inc">+ R$ 1</span><span class="p-bid-target">ir p/ R$ 1</span></button>
+      <button type="button" class="p-bid-btn" data-inc="2"><span class="p-bid-inc">+ R$ 2</span><span class="p-bid-target">ir p/ R$ 2</span></button>
+      <button type="button" class="p-bid-btn" data-inc="3"><span class="p-bid-inc">+ R$ 3</span><span class="p-bid-target">ir p/ R$ 3</span></button>
+      <button type="button" class="p-bid-btn" data-inc="4"><span class="p-bid-inc">+ R$ 4</span><span class="p-bid-target">ir p/ R$ 4</span></button>
+      <button type="button" class="p-bid-btn" data-inc="5"><span class="p-bid-inc">+ R$ 5</span><span class="p-bid-target">ir p/ R$ 5</span></button>
+      <button type="button" class="p-bid-btn" data-inc="10"><span class="p-bid-inc">+ R$ 10</span><span class="p-bid-target">ir p/ R$ 10</span></button>
+      <button type="button" class="p-bid-btn" data-inc="15"><span class="p-bid-inc">+ R$ 15</span><span class="p-bid-target">ir p/ R$ 15</span></button>
+      <button type="button" class="p-bid-btn" data-inc="20"><span class="p-bid-inc">+ R$ 20</span><span class="p-bid-target">ir p/ R$ 20</span></button>
+    </div>
+
+    <!-- Lance livre + ALL-IN -->
+    <div class="player-custom-row">
+      <input id="player-custom-input" type="number" min="1" step="1" inputmode="numeric" placeholder="R$" />
+      <button id="btn-player-custom" type="button">DAR LANCE</button>
+      <button id="btn-player-allin" type="button">ALL-IN</button>
+    </div>
+  </section>
+
+  <script>
+    const S = window.LeilaoShared;
+    const PLAYER_SESSION_KEY = 'leilao_2027_player_session';
+    const currentPlayerId = S.getOrCreatePlayerId();
+
+    let sb = null;
+    let currentRoomCode = null;
+    let roomData = null;
+    let roomChannel = null;
+    let selectedAvatar = '🥂';
+    let timerUiInterval = null;
+    let lastExpiredFlag = false;
+    let serverOffsetMs = 0;
+
+    function showScreen(id) {
+      ['screen-player-join', 'screen-player'].forEach(s => {
+        document.getElementById(s).classList.toggle('hidden', s !== id);
+      });
+    }
+
+    function setLockedSalaUI(code) {
+      const hasValid = /^\d{4}$/.test(code || '');
+      document.getElementById('sala-locked-wrap').classList.toggle('hidden', !hasValid);
+      document.getElementById('sala-input-wrap').classList.toggle('hidden', hasValid);
+      if (hasValid) {
+        document.getElementById('sala-locked-code').textContent = code;
+        document.getElementById('join-room-code').value = code;
+      }
+    }
+
+    function syncServerClock(serverNowMs) {
+      if (serverNowMs != null && Number.isFinite(Number(serverNowMs))) {
+        serverOffsetMs = Number(serverNowMs) - Date.now();
+      }
+    }
+
+    function applyRoomSnapshot(nextData) {
+      if (!nextData) return;
+      roomData = nextData;
+      lastExpiredFlag = S.isTimerExpired(roomData, serverOffsetMs);
+      renderPlayer();
+    }
+
+    async function refreshRoom() {
+      if (!sb || !currentRoomCode) return;
+      try {
+        const { data, error } = await sb.rpc('leilao_get_room', { p_room_code: currentRoomCode });
+        if (error) throw error;
+        syncServerClock(data.server_now_ms);
+        applyRoomSnapshot(S.mapRoomRow(data.room));
+      } catch (err) {
+        if (String(err?.message || '').includes('SALA_NAO_ENCONTRADA')) {
+          S.showToast('Esta sala foi encerrada.', 'error');
+          leaveRoom();
+        }
+      }
+    }
+
+    function subscribeToRoom(code) {
+      if (roomChannel && sb) {
+        try { sb.removeChannel(roomChannel); } catch { /* ignore */ }
+        roomChannel = null;
+      }
+      currentRoomCode = code;
+      document.getElementById('player-live-dot').classList.add('reconnecting');
+
+      roomChannel = sb
+        .channel(`leilao-player-${code}`)
+        .on('postgres_changes', {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'leilao_rooms',
+          filter: `room_code=eq.${code}`
+        }, (payload) => {
+          if (payload && payload.new) applyRoomSnapshot(S.mapRoomRow(payload.new));
+        })
+        .on('postgres_changes', {
+          event: 'DELETE',
+          schema: 'public',
+          table: 'leilao_rooms',
+          filter: `room_code=eq.${code}`
+        }, () => {
+          S.showToast('Esta sala foi encerrada.', 'error');
+          leaveRoom();
+        })
+        .subscribe((status) => {
+          const dot = document.getElementById('player-live-dot');
+          if (status === 'SUBSCRIBED') {
+            dot.classList.remove('reconnecting');
+            refreshRoom();
+          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+            dot.classList.add('reconnecting');
+          }
+        });
+
+      startTimerLoop();
+      S.WakeLockHelper.acquire();
+    }
+
+    function startTimerLoop() {
+      if (timerUiInterval) clearInterval(timerUiInterval);
+      timerUiInterval = setInterval(() => {
+        if (!roomData) return;
+        const ms = S.getRemainingMs(roomData, serverOffsetMs);
+        const { text, sec } = S.formatTimer(ms);
+        const expired = S.isTimerExpired(roomData, serverOffsetMs);
+        const el = document.getElementById('player-timer');
+        el.textContent = expired ? `🔒 ${text}` : text;
+        el.classList.toggle('urgent', Boolean(roomData.timerEndAt && sec <= 5));
+
+        if (expired !== lastExpiredFlag) {
+          lastExpiredFlag = expired;
+          renderPlayer();
+        }
+      }, 200);
+    }
+
+    function renderPlayer() {
+      if (!roomData) return;
+      const me = roomData.players?.[currentPlayerId];
+      if (!me) {
+        S.showToast('Você foi removido da sala pelo leiloeiro.', 'warn');
+        leaveRoom();
+        return;
+      }
+
+      const lot = roomData.lots[roomData.currentLotIndex] || roomData.lots[0];
+      if (!lot) return;
+
+      const curBid = roomData.currentBid || 0;
+      const expired = lot.status !== 'sold' && S.isTimerExpired(roomData, serverOffsetMs);
+      const isWinning = lot.status !== 'sold' && (roomData.leaderId === me.id || roomData.leaderCoId === me.id);
+
+      document.getElementById('player-my-avatar').textContent = me.avatar;
+      document.getElementById('player-my-name').textContent = me.name;
+      document.getElementById('player-room-badge').textContent = `SALA ${roomData.roomCode} • AO VIVO`;
+      document.getElementById('player-my-balance').textContent = S.formatBRL(me.balance);
+      document.getElementById('player-my-wins').textContent = `🏆 ${me.wins || 0}`;
+
+      document.getElementById('player-lot-num').textContent = `Lote ${roomData.currentLotIndex + 1} de ${roomData.lots.length}`;
+      document.getElementById('player-clue-text').textContent = `"${lot.clue}"`;
+
+      const revCard = document.getElementById('player-revealed-card');
+      if (lot.revealed) {
+        revCard.classList.remove('hidden');
+        document.getElementById('player-revealed-badge').textContent = lot.type === 'prank' ? '😂 PEGADINHA REVELADA!' : '🎁 PRÊMIO REVELADO!';
+        document.getElementById('player-revealed-item').textContent = lot.secretItem;
+      } else {
+        revCard.classList.add('hidden');
+      }
+
+      const statusEl = document.getElementById('player-status-banner');
+      if (lot.status === 'sold') {
+        statusEl.className = 'sold';
+        statusEl.textContent = `🔨 VENDIDO para ${lot.winnerName} por ${S.formatBRL(lot.soldPrice)}!`;
+      } else if (expired) {
+        statusEl.className = 'expired';
+        statusEl.textContent = isWinning
+          ? `🔒 Tempo esgotado! Você fechou na frente (${S.formatBRL(curBid)})!`
+          : '🔒 Tempo esgotado! Aguardando o leiloeiro bater o martelo...';
+      } else if (isWinning) {
+        statusEl.className = 'winning';
+        statusEl.textContent = `👑 VOCÊ ESTÁ GANHANDO! — ${S.formatBRL(curBid)}`;
+      } else if (roomData.leaderId && curBid > 0) {
+        statusEl.className = 'losing';
+        statusEl.textContent = `Líder: ${roomData.leaderName} — ${S.formatBRL(curBid)}`;
+      } else {
+        statusEl.className = 'idle';
+        statusEl.textContent = 'Nenhum lance ainda — dê o primeiro!';
+      }
+
+      const canBid = lot.status !== 'sold' && roomData.biddingOpen && !expired && !isWinning;
+      document.querySelectorAll('#player-quick-grid .p-bid-btn').forEach(btn => {
+        const inc = Number(btn.dataset.inc);
+        const target = curBid + inc;
+        btn.querySelector('.p-bid-target').textContent = `ir p/ ${S.formatBRL(target)}`;
+        btn.disabled = !canBid || target > me.balance;
+      });
+
+      document.getElementById('btn-player-custom').disabled = !canBid || me.balance <= curBid;
+      document.getElementById('btn-player-allin').disabled = !canBid || me.balance <= curBid;
+      document.getElementById('player-custom-input').disabled = !canBid;
+    }
+
+    async function joinAsPlayer(opts = null) {
+      if (!sb) { S.showToast('Aguarde a conexão...', 'warn'); return false; }
+      const silentFail = Boolean(opts?.silentFail);
+      const code = (opts?.code ?? document.getElementById('join-room-code').value).trim();
+      const name = (opts?.name ?? document.getElementById('join-player-name').value).trim();
+      const avatar = opts?.avatar ?? selectedAvatar;
+
+      if (!/^\d{4}$/.test(code)) {
+        if (!silentFail) S.showToast('Digite o código de 4 dígitos da sala.', 'warn');
+        return false;
+      }
+      if (!name) {
+        if (!silentFail) S.showToast('Digite seu nome para entrar.', 'warn');
+        return false;
+      }
+
+      try {
+        const { data, error } = await sb.rpc('leilao_join_player', {
+          p_room_code: code,
+          p_player_id: currentPlayerId,
+          p_name: name,
+          p_avatar: avatar
+        });
+        if (error) throw error;
+
+        syncServerClock(data.server_now_ms);
+        currentRoomCode = code;
+        selectedAvatar = avatar;
+        S.saveJson(PLAYER_SESSION_KEY, { roomCode: code, playerName: name, avatar });
+
+        showScreen('screen-player');
+        applyRoomSnapshot(S.mapRoomRow(data.room));
+        subscribeToRoom(code);
+        if (!silentFail) S.showToast(`🥂 Bem-vindo(a) à Sala ${code}!`, 'success');
+        return true;
+      } catch (err) {
+        if (!silentFail) S.showToast(S.formatRpcError(err), 'error');
+        return false;
+      }
+    }
+
+    async function placeBid(amount) {
+      if (!sb || !currentRoomCode) return false;
+      const bidVal = Math.floor(Number(amount) || 0);
+      if (bidVal <= 0) { S.showToast('Informe um valor válido.', 'warn'); return false; }
+      try {
+        const { data, error } = await sb.rpc('leilao_place_bid', {
+          p_room_code: currentRoomCode,
+          p_player_id: currentPlayerId,
+          p_amount: bidVal,
+          p_co_player_id: null,
+          p_host_pin: null
+        });
+        if (error) throw error;
+        syncServerClock(data.server_now_ms);
+        applyRoomSnapshot(S.mapRoomRow(data.room));
+        if (navigator.vibrate) navigator.vibrate(40);
+        return true;
+      } catch (err) {
+        S.showToast(S.formatRpcError(err), 'warn');
+        refreshRoom();
+        return false;
+      }
+    }
+
+    function leaveRoom() {
+      if (roomChannel && sb) {
+        try { sb.removeChannel(roomChannel); } catch { /* ignore */ }
+        roomChannel = null;
+      }
+      if (timerUiInterval) { clearInterval(timerUiInterval); timerUiInterval = null; }
+      S.WakeLockHelper.release();
+      S.clearKey(PLAYER_SESSION_KEY);
+      currentRoomCode = null;
+      roomData = null;
+      lastExpiredFlag = false;
+      showScreen('screen-player-join');
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && currentRoomCode) {
+        refreshRoom();
+        S.WakeLockHelper.acquire();
+      }
+    });
+
+    // Eventos
+    document.querySelectorAll('#lobby-emoji-picker .emoji-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#lobby-emoji-picker .emoji-btn').forEach(b => b.classList.remove('selected'));
+        btn.classList.add('selected');
+        selectedAvatar = btn.dataset.emoji;
+      });
+    });
+
+    document.getElementById('btn-change-sala').addEventListener('click', () => {
+      setLockedSalaUI('');
+      document.getElementById('join-room-code').focus();
+    });
+    document.getElementById('btn-join-player').addEventListener('click', () => joinAsPlayer());
+    document.getElementById('join-player-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); joinAsPlayer(); } });
+    document.getElementById('btn-player-exit').addEventListener('click', leaveRoom);
+
+    document.querySelectorAll('#player-quick-grid .p-bid-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (!roomData) return;
+        const target = (roomData.currentBid || 0) + Number(btn.dataset.inc);
+        placeBid(target);
+      });
+    });
+
+    document.getElementById('btn-player-custom').addEventListener('click', async () => {
+      const val = Number(document.getElementById('player-custom-input').value);
+      if (await placeBid(val)) document.getElementById('player-custom-input').value = '';
+    });
+    document.getElementById('player-custom-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); document.getElementById('btn-player-custom').click(); } });
+    document.getElementById('btn-player-allin').addEventListener('click', () => {
+      const me = roomData?.players?.[currentPlayerId];
+      if (me) placeBid(me.balance);
+    });
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      sb = S.createSupabaseClient();
+      const statusTxt = document.getElementById('auth-status-text');
+      const dot = document.getElementById('auth-dot');
+      if (!sb) {
+        statusTxt.textContent = 'Erro ao carregar conexão. Recarregue a página.';
+        dot.style.background = '#F43F5E';
+        return;
+      }
+      statusTxt.textContent = 'Pronto para entrar ao vivo!';
+      dot.style.background = '#10B981';
+
+      const params = new URLSearchParams(window.location.search);
+      const salaParam = (params.get('sala') || '').trim().slice(0, 4);
+      const saved = S.loadJson(PLAYER_SESSION_KEY);
+
+      if (/^\d{4}$/.test(salaParam)) {
+        setLockedSalaUI(salaParam);
+      }
+
+      if (/^\d{4}$/.test(salaParam) && (!saved || saved.roomCode !== salaParam)) {
+        setTimeout(() => document.getElementById('join-player-name').focus(), 180);
+        return;
+      }
+
+      if (saved && saved.roomCode && saved.playerName) {
+        const restored = await joinAsPlayer({
+          code: saved.roomCode,
+          name: saved.playerName,
+          avatar: saved.avatar || '🥂',
+          silentFail: true
+        });
+        if (restored) {
+          S.showToast(`🥂 Bem-vindo(a) de volta à Sala ${saved.roomCode}!`, 'success');
+          return;
+        }
+        S.clearKey(PLAYER_SESSION_KEY);
+      }
+
+      if (/^\d{4}$/.test(salaParam)) {
+        setTimeout(() => document.getElementById('join-player-name').focus(), 180);
+      }
+    });
+  </script>
+</body>
+</html>

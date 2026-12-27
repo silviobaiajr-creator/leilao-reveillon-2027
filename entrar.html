@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Entrar no Leilão — Réveillon 2027</title>
+  <title>Entrar — Leilão da Família Baia</title>
   <link rel="stylesheet" href="styles.css" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.min.js"></script>
   <script src="shared.js"></script>
@@ -16,8 +16,8 @@
        ========================================================================= -->
   <section id="screen-player-join" class="screen center-screen">
     <div class="hero-header">
-      <div class="hero-badge cyan">📱 Participante</div>
-      <h1 class="hero-title">Leilão às Cegas — 2027</h1>
+      <div class="hero-badge cyan">📱 Participante • Réveillon 2027</div>
+      <h1 class="hero-title">Leilão da Família Baia</h1>
       <p class="hero-sub">Escolha seu nome e avatar para dar lances ao vivo pelo celular!</p>
     </div>
 
@@ -85,8 +85,8 @@
 
     <div class="player-balance-box">
       <div>
-        <div class="pb-label">Meu Saldo Disponível</div>
-        <div id="player-my-balance">R$ 100</div>
+        <div class="pb-label">Meu Saldo em Baias</div>
+        <div id="player-my-balance">B$ 100</div>
       </div>
       <span id="player-my-wins">🏆 0</span>
     </div>
@@ -108,19 +108,19 @@
 
     <!-- DESTAQUE: 8 botões rápidos grandes (2×4) -->
     <div class="player-quick-grid" id="player-quick-grid">
-      <button type="button" class="p-bid-btn" data-inc="1"><span class="p-bid-inc">+ R$ 1</span><span class="p-bid-target">ir p/ R$ 1</span></button>
-      <button type="button" class="p-bid-btn" data-inc="2"><span class="p-bid-inc">+ R$ 2</span><span class="p-bid-target">ir p/ R$ 2</span></button>
-      <button type="button" class="p-bid-btn" data-inc="3"><span class="p-bid-inc">+ R$ 3</span><span class="p-bid-target">ir p/ R$ 3</span></button>
-      <button type="button" class="p-bid-btn" data-inc="4"><span class="p-bid-inc">+ R$ 4</span><span class="p-bid-target">ir p/ R$ 4</span></button>
-      <button type="button" class="p-bid-btn" data-inc="5"><span class="p-bid-inc">+ R$ 5</span><span class="p-bid-target">ir p/ R$ 5</span></button>
-      <button type="button" class="p-bid-btn" data-inc="10"><span class="p-bid-inc">+ R$ 10</span><span class="p-bid-target">ir p/ R$ 10</span></button>
-      <button type="button" class="p-bid-btn" data-inc="15"><span class="p-bid-inc">+ R$ 15</span><span class="p-bid-target">ir p/ R$ 15</span></button>
-      <button type="button" class="p-bid-btn" data-inc="20"><span class="p-bid-inc">+ R$ 20</span><span class="p-bid-target">ir p/ R$ 20</span></button>
+      <button type="button" class="p-bid-btn" data-inc="1"><span class="p-bid-inc">+ B$ 1</span><span class="p-bid-target">ir p/ B$ 1</span></button>
+      <button type="button" class="p-bid-btn" data-inc="2"><span class="p-bid-inc">+ B$ 2</span><span class="p-bid-target">ir p/ B$ 2</span></button>
+      <button type="button" class="p-bid-btn" data-inc="3"><span class="p-bid-inc">+ B$ 3</span><span class="p-bid-target">ir p/ B$ 3</span></button>
+      <button type="button" class="p-bid-btn" data-inc="4"><span class="p-bid-inc">+ B$ 4</span><span class="p-bid-target">ir p/ B$ 4</span></button>
+      <button type="button" class="p-bid-btn" data-inc="5"><span class="p-bid-inc">+ B$ 5</span><span class="p-bid-target">ir p/ B$ 5</span></button>
+      <button type="button" class="p-bid-btn" data-inc="10"><span class="p-bid-inc">+ B$ 10</span><span class="p-bid-target">ir p/ B$ 10</span></button>
+      <button type="button" class="p-bid-btn" data-inc="15"><span class="p-bid-inc">+ B$ 15</span><span class="p-bid-target">ir p/ B$ 15</span></button>
+      <button type="button" class="p-bid-btn" data-inc="20"><span class="p-bid-inc">+ B$ 20</span><span class="p-bid-target">ir p/ B$ 20</span></button>
     </div>
 
     <!-- Lance livre + ALL-IN -->
     <div class="player-custom-row">
-      <input id="player-custom-input" type="number" min="1" step="1" inputmode="numeric" placeholder="R$" />
+      <input id="player-custom-input" type="number" min="1" step="1" inputmode="numeric" placeholder="B$" />
       <button id="btn-player-custom" type="button">DAR LANCE</button>
       <button id="btn-player-allin" type="button">ALL-IN</button>
     </div>

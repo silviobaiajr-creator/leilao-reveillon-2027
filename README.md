@@ -1,6 +1,6 @@
-# Leilão às Cegas — Réveillon 2027 🥂
+# Leilão da Família Baia — Réveillon 2027 🥂
 
-Aplicação web multiplayer em tempo real com **3 URLs independentes** (uma para cada papel), usando **Supabase Realtime** + **Postgres RPCs atômicas**.
+Aplicação web multiplayer em tempo real com **3 URLs independentes** (uma para cada papel), usando **Supabase Realtime** + **Postgres RPCs atômicas** e moeda oficial **Baias (`B$`)**.
 
 ## Os 3 links ao vivo (GitHub Pages)
 1. **🎙️ Leiloeiro (tela principal — só para você):**
@@ -16,7 +16,7 @@ Aplicação web multiplayer em tempo real com **3 URLs independentes** (uma para
 3. **📱 Participante (celular — link do QR Code e WhatsApp):**
    https://silviobaiajr-creator.github.io/leilao-reveillon-2027/entrar.html
    - Aceita `?sala=XXXX` (já vem preenchido no QR Code e no botão do WhatsApp).
-   - **Dica compacta** no topo e **8 botões grandes de lance rápido** (`+ R$ 1`, `+ R$ 2`, `+ R$ 3`, `+ R$ 4`, `+ R$ 5`, `+ R$ 10`, `+ R$ 15`, `+ R$ 20`) ocupando a maior parte da tela, além de valor livre e `ALL-IN`.
+   - **Dica compacta** no topo e **8 botões grandes de lance rápido** (`+ B$ 1`, `+ B$ 2`, `+ B$ 3`, `+ B$ 4`, `+ B$ 5`, `+ B$ 10`, `+ B$ 15`, `+ B$ 20`) ocupando a maior parte da tela, além de valor livre e `ALL-IN`.
 
 ## Dinâmica do cronômetro (Opção 2)
 - Enquanto o tempo está parado (`00:30` sem iniciar), os lances estão liberados normalmente (ideal enquanto você lê a dica).

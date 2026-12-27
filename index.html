@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Painel do Leiloeiro — Leilão às Cegas Réveillon 2027</title>
+  <title>Painel do Leiloeiro — Leilão da Família Baia</title>
   <link rel="stylesheet" href="styles.css" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.min.js"></script>
@@ -18,19 +18,19 @@
        ========================================================================= -->
   <section id="screen-host-setup" class="screen center-screen">
     <div class="hero-header">
-      <div class="hero-badge">🎙️ Painel do Leiloeiro</div>
-      <h1 class="hero-title">Leilão às Cegas — Réveillon 2027</h1>
+      <div class="hero-badge">🎙️ Painel do Leiloeiro • Réveillon 2027</div>
+      <h1 class="hero-title">Leilão da Família Baia</h1>
       <p class="hero-sub">Configure e crie a sala. Depois, compartilhe o QR Code ou o link direto no WhatsApp com a família e abra o telão da TV.</p>
     </div>
 
     <div class="setup-card">
       <div>
-        <span class="field-label">💰 Saldo inicial de cada participante</span>
+        <span class="field-label">💰 Saldo inicial de cada participante (Baias)</span>
         <div class="bal-selector" id="setup-bal-selector">
-          <button type="button" class="bal-pill selected" data-bal="100">R$ 100</button>
-          <button type="button" class="bal-pill" data-bal="200">R$ 200</button>
-          <button type="button" class="bal-pill" data-bal="500">R$ 500</button>
-          <button type="button" class="bal-pill" data-bal="1000">R$ 1.000</button>
+          <button type="button" class="bal-pill selected" data-bal="100">B$ 100</button>
+          <button type="button" class="bal-pill" data-bal="200">B$ 200</button>
+          <button type="button" class="bal-pill" data-bal="500">B$ 500</button>
+          <button type="button" class="bal-pill" data-bal="1000">B$ 1.000</button>
         </div>
       </div>
 
@@ -70,7 +70,7 @@
   <section id="screen-host" class="screen hidden">
     <header id="host-topbar">
       <div class="host-left">
-        <span class="brand-logo hide-sm">🎙️ LEILOEIRO</span>
+        <span class="brand-logo hide-sm">🎙️ FAMÍLIA BAIA</span>
         <button id="btn-open-qr" type="button" class="room-pill-btn" title="Abrir QR Code e links">
           <span class="dot-live" id="host-live-dot"></span>
           <span>SALA:</span>
@@ -280,26 +280,26 @@
       </div>
       <div class="modal-body">
         <div style="display:flex; justify-content:space-between; font-size:0.82rem; background:rgba(4,7,17,0.7); padding:9px 12px; border-radius:10px;">
-          <span>Saldo: <strong id="bid-modal-bal" style="color:#34D399; font-family:var(--font-mono);">R$ 100</strong></span>
-          <span>Lance atual: <strong id="bid-modal-cur" style="color:var(--gold-light); font-family:var(--font-mono);">R$ 0</strong></span>
+          <span>Saldo: <strong id="bid-modal-bal" style="color:#34D399; font-family:var(--font-mono);">B$ 100</strong></span>
+          <span>Lance atual: <strong id="bid-modal-cur" style="color:var(--gold-light); font-family:var(--font-mono);">B$ 0</strong></span>
         </div>
 
         <div style="display:flex; align-items:center; gap:8px; background:#040711; border:2px solid var(--gold); border-radius:12px; padding:6px 14px;">
-          <span style="font-family:var(--font-mono); font-size:1.3rem; font-weight:900; color:var(--gold);">R$</span>
+          <span style="font-family:var(--font-mono); font-size:1.3rem; font-weight:900; color:var(--gold);">B$</span>
           <input id="bid-modal-input" type="number" min="1" step="1" inputmode="numeric" style="width:100%; background:transparent; border:none; outline:none; font-family:var(--font-mono); font-size:2rem; font-weight:900; color:#fff;" />
         </div>
 
         <div class="quick-grid-6">
-          <button type="button" class="btn-quick" data-add="1">+ R$ 1</button>
-          <button type="button" class="btn-quick" data-add="2">+ R$ 2</button>
-          <button type="button" class="btn-quick" data-add="5">+ R$ 5</button>
-          <button type="button" class="btn-quick" data-add="10">+ R$ 10</button>
-          <button type="button" class="btn-quick" data-add="15">+ R$ 15</button>
-          <button type="button" class="btn-quick" data-add="20">+ R$ 20</button>
+          <button type="button" class="btn-quick" data-add="1">+ B$ 1</button>
+          <button type="button" class="btn-quick" data-add="2">+ B$ 2</button>
+          <button type="button" class="btn-quick" data-add="5">+ B$ 5</button>
+          <button type="button" class="btn-quick" data-add="10">+ B$ 10</button>
+          <button type="button" class="btn-quick" data-add="15">+ B$ 15</button>
+          <button type="button" class="btn-quick" data-add="20">+ B$ 20</button>
         </div>
 
         <div class="quick-grid-3">
-          <button type="button" class="btn-quick" data-add="50">+ R$ 50</button>
+          <button type="button" class="btn-quick" data-add="50">+ B$ 50</button>
           <button type="button" id="btn-bid-allin" class="btn-quick allin">Tudo (All-in)</button>
           <button type="button" id="btn-bid-reset" class="btn-quick" style="background:rgba(255,255,255,0.08); border-color:var(--border-subtle); color:#cbd5e1;">Igualar</button>
         </div>
@@ -357,12 +357,12 @@
       <div class="modal-body">
         <div id="cfg-general" class="cfg-panel" style="display:flex; flex-direction:column; gap:12px;">
           <div class="cfg-row">
-            <label style="font-size:0.8rem; font-weight:800; color:var(--gold-light);">Saldo Inicial Padrão (R$)</label>
+            <label style="font-size:0.8rem; font-weight:800; color:var(--gold-light);">Saldo Inicial Padrão (Baias — B$)</label>
             <div style="display:flex; gap:6px; flex-wrap:wrap;">
-              <button type="button" class="btn-secondary-dark cfg-bal-btn" data-bal="100">R$ 100</button>
-              <button type="button" class="btn-secondary-dark cfg-bal-btn" data-bal="200">R$ 200</button>
-              <button type="button" class="btn-secondary-dark cfg-bal-btn" data-bal="500">R$ 500</button>
-              <button type="button" class="btn-secondary-dark cfg-bal-btn" data-bal="1000">R$ 1.000</button>
+              <button type="button" class="btn-secondary-dark cfg-bal-btn" data-bal="100">B$ 100</button>
+              <button type="button" class="btn-secondary-dark cfg-bal-btn" data-bal="200">B$ 200</button>
+              <button type="button" class="btn-secondary-dark cfg-bal-btn" data-bal="500">B$ 500</button>
+              <button type="button" class="btn-secondary-dark cfg-bal-btn" data-bal="1000">B$ 1.000</button>
             </div>
             <span style="font-size:0.74rem; color:var(--text-muted);">Define o saldo para novos jogadores e ao clicar em "Resetar Leilão".</span>
           </div>
@@ -415,7 +415,7 @@
   <div id="modal-print" class="modal-backdrop hidden">
     <div id="print-modal-card" class="modal-card">
       <div class="print-toolbar">
-        <strong style="font-family:var(--font-serif); color:var(--gold-light);">🖨️ Notas Fictícias &amp; Placas — Folha A4</strong>
+        <strong style="font-family:var(--font-serif); color:var(--gold-light);">🖨️ Cédulas de Baias (B$) &amp; Placas — Folha A4</strong>
         <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
           <select id="print-what" class="input-dark" style="width:auto; padding:5px 8px; font-size:0.76rem;">
             <option value="both">Notas + Placas</option>
@@ -423,8 +423,8 @@
             <option value="paddles">Apenas Placas</option>
           </select>
           <select id="print-bill-kit" class="input-dark" style="width:auto; padding:5px 8px; font-size:0.76rem;">
-            <option value="small">Kit Pequeno (R$ 1 a R$ 50)</option>
-            <option value="high">Kit Alto (R$ 50 a R$ 500)</option>
+            <option value="small">Kit Pequeno (B$ 1 a B$ 50)</option>
+            <option value="high">Kit Alto (B$ 50 a B$ 500)</option>
           </select>
           <select id="print-paddle-size" class="input-dark" style="width:auto; padding:5px 8px; font-size:0.76rem;">
             <option value="4">Placas: 4 por folha</option>
@@ -436,11 +436,11 @@
       </div>
       <div id="print-preview-area">
         <div id="print-bills-section">
-          <div class="print-section-title">Cédulas Oficiais — Réveillon 2027</div>
+          <div class="print-section-title">Cédulas Oficiais — Baias (B$) • Família Baia</div>
           <div id="print-bills-grid" class="bills-grid"></div>
         </div>
         <div id="print-paddles-section">
-          <div class="print-section-title">Placas Numeradas (#01 a #12) — Leilão às Cegas</div>
+          <div class="print-section-title">Placas Numeradas (#01 a #12) — Leilão da Família Baia</div>
           <div id="print-paddles-grid" class="paddles-print-grid-4"></div>
         </div>
       </div>
@@ -1093,9 +1093,9 @@
           d.style.background = b.bg;
           d.style.color = b.c;
           d.innerHTML = `
-            <div style="display:flex; justify-content:space-between; font-size:0.68rem; font-weight:800;"><span>FESTA REAL • 2027</span><span>BANCO DA FAMÍLIA</span></div>
-            <div style="font-family:var(--font-serif); font-size:2rem; font-weight:900; text-align:center;">R$ ${b.val}</div>
-            <div style="display:flex; justify-content:space-between; font-size:0.68rem; font-weight:800;"><span>LEILÃO ÀS CEGAS</span><span>🥂 FELIZ 2027</span></div>
+            <div style="display:flex; justify-content:space-between; font-size:0.68rem; font-weight:800;"><span>FAMÍLIA BAIA • 2027</span><span>BANCO DOS BAIA</span></div>
+            <div style="font-family:var(--font-serif); font-size:2rem; font-weight:900; text-align:center;">B$ ${b.val}</div>
+            <div style="display:flex; justify-content:space-between; font-size:0.68rem; font-weight:800;"><span>LEILÃO DA FAMÍLIA BAIA</span><span>🥂 ${b.val === 1 ? '1 BAIA' : b.val + ' BAIAS'}</span></div>
           `;
           bGrid.appendChild(d);
         }
@@ -1109,7 +1109,7 @@
         const d = document.createElement('div');
         d.className = `paddle-print-item size-${pSize}`;
         d.innerHTML = `
-          <div style="font-size:0.75rem; font-weight:900; color:#B45309; letter-spacing:0.15em;">LEILÃO ÀS CEGAS • 2027</div>
+          <div style="font-size:0.75rem; font-weight:900; color:#B45309; letter-spacing:0.15em;">LEILÃO DA FAMÍLIA BAIA • 2027</div>
           <div style="font-size:${pSize === '2' ? '7rem' : '4.2rem'}; font-weight:900; color:#0F172A; line-height:1.1;">#${num}</div>
           <div style="font-size:1rem; font-weight:700; color:#475569;">_____________________</div>
         `;

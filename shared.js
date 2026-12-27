@@ -1,5 +1,5 @@
 /* =========================================================================
-   Leilão às Cegas — Réveillon 2027 (Utilitários compartilhados)
+   Leilão da Família Baia — Réveillon 2027 (Utilitários compartilhados)
    Usado por index.html (Leiloeiro), tv.html (Telão) e entrar.html (Convidado)
    ========================================================================= */
 (function () {
@@ -30,7 +30,7 @@
   }
 
   function formatBRL(v) {
-    return 'R$ ' + Number(v || 0).toLocaleString('pt-BR');
+    return 'B$ ' + Number(v || 0).toLocaleString('pt-BR');
   }
 
   function formatRpcError(err) {
@@ -177,7 +177,7 @@
 
   function getWhatsAppInviteUrl(roomCode) {
     const link = getPageUrl('entrar.html', { sala: roomCode });
-    const msg = `🥂 *Leilão às Cegas — Réveillon 2027!*\n\nEntre pelo seu celular para dar lances ao vivo:\n${link}\n\nCódigo da sala: *${roomCode}*`;
+    const msg = `🥂 *Leilão da Família Baia — Réveillon 2027!*\n\nEntre pelo seu celular e dê seus lances em *Baias (B$)* ao vivo:\n${link}\n\nCódigo da sala: *${roomCode}*`;
     return `https://wa.me/?text=${encodeURIComponent(msg)}`;
   }
 

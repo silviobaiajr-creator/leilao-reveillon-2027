@@ -48,9 +48,15 @@
       </button>
     </div>
 
-    <button id="btn-open-rejoin" type="button" class="link-subtle">
-      Já tenho uma sala — retomar com código e PIN
-    </button>
+    <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:10px;">
+      <button id="btn-open-rejoin" type="button" class="link-subtle">
+        🔄 Retomar sala existente
+      </button>
+      <span style="color:var(--text-muted); opacity:0.5;">•</span>
+      <button id="btn-open-cleanup" type="button" class="link-subtle" style="color:#FDA4AF;">
+        🧹 Limpar salas antigas (zerar tudo)
+      </button>
+    </div>
 
     <div class="auth-status-pill">
       <span class="dot-live" id="auth-dot"></span>
@@ -183,6 +189,33 @@
       <div class="modal-footer">
         <button id="btn-cancel-rejoin" type="button" class="btn-secondary-dark">Cancelar</button>
         <button id="btn-rejoin-host" type="button" class="btn-primary-gold">Abrir Controle</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL: LIMPAR SALAS ANTIGAS & ZERAR TUDO
+       ========================================================================= -->
+  <div id="modal-cleanup" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:460px;">
+      <div class="modal-header">
+        <h3 class="modal-title">🧹 Limpar Salas Antigas / Zerar Tudo</h3>
+        <button id="btn-close-cleanup" type="button" class="btn-close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div style="font-size:0.78rem; color:var(--text-muted);">Salas encontradas no banco neste momento:</div>
+        <div id="cleanup-rooms-list" style="display:flex; flex-direction:column; gap:6px; max-height:190px; overflow-y:auto;"></div>
+
+        <div class="cfg-row" style="border-color:rgba(244,63,94,0.45); background:rgba(136,19,55,0.2);">
+          <strong style="color:#FDA4AF; font-size:0.84rem;">Apagar TODAS as salas do banco</strong>
+          <span style="font-size:0.74rem; color:#E2E8F0;">Remove todas as salas antigas e testes do Supabase e limpa o cache local deste navegador.</span>
+          <input id="cleanup-confirm-input" type="text" placeholder="Digite ZERAR para confirmar" class="input-dark" style="text-align:center; font-family:var(--font-mono); letter-spacing:0.12em;" />
+          <button id="btn-cleanup-reset-all" type="button" class="btn-secondary-dark" style="width:100%; background:#E11D48; color:#fff; border-color:rgba(255,255,255,0.35);">🗑️ Apagar TODAS as salas e zerar tudo</button>
+        </div>
+
+        <button id="btn-cleanup-local-only" type="button" class="btn-secondary-dark" style="width:100%;">
+          🔄 Limpar apenas cache deste navegador
+        </button>
       </div>
     </div>
   </div>
@@ -336,9 +369,24 @@
           <div class="cfg-row" style="border-color:rgba(244,63,94,0.4); background:rgba(136,19,55,0.2);">
             <strong style="color:#FDA4AF; font-size:0.88rem;">Resetar Leilão</strong>
             <span style="font-size:0.76rem; color:#CBD5E1;">Reabre todos os lotes, zera os lances e restaura o saldo inicial de todos os participantes da sala.</span>
-            <div style="display:flex; gap:8px; margin-top:4px;">
+            <div style="display:flex; gap:8px; margin-top:4px; flex-wrap:wrap;">
               <button id="btn-reset-ask" type="button" class="btn-secondary-dark" style="border-color:#FB7185; color:#FDA4AF;">🔄 Resetar Leilão</button>
               <button id="btn-reset-confirm" type="button" class="btn-secondary-dark hidden" style="background:#E11D48; color:#fff; border-color:#fff;">⚠️ Confirmar Reset?</button>
+            </div>
+          </div>
+          <div class="cfg-row" style="border-color:rgba(245,197,66,0.32);">
+            <strong style="color:var(--gold-light); font-size:0.86rem;">🧹 Limpar outras salas antigas</strong>
+            <span style="font-size:0.75rem; color:#CBD5E1;">Apaga todas as salas de testes antigas no banco, mantendo apenas esta sala atual aberta.</span>
+            <div>
+              <button id="btn-delete-other-rooms" type="button" class="btn-secondary-dark">🧹 Limpar outras salas antigas</button>
+            </div>
+          </div>
+          <div class="cfg-row" style="border-color:rgba(244,63,94,0.55); background:rgba(136,19,55,0.32);">
+            <strong style="color:#FECDD3; font-size:0.86rem;">🗑️ Encerrar e Apagar Esta Sala</strong>
+            <span style="font-size:0.75rem; color:#E2E8F0;">Remove esta sala permanentemente do banco e desconecta a TV e todos os celulares.</span>
+            <div style="display:flex; gap:8px; margin-top:4px; flex-wrap:wrap;">
+              <button id="btn-delete-room-ask" type="button" class="btn-secondary-dark" style="border-color:#FB7185; color:#FDA4AF;">🗑️ Encerrar e Apagar Esta Sala</button>
+              <button id="btn-delete-room-confirm" type="button" class="btn-secondary-dark hidden" style="background:#BE123C; color:#fff; border-color:#fff;">⚠️ Confirmar exclusão?</button>
             </div>
           </div>
         </div>
@@ -563,6 +611,7 @@
         });
         if (error) throw error;
         syncServerClock(data.server_now_ms);
+        if (data.deleted) return data;
         if (Array.isArray(data.secret_lots)) secretLots = data.secret_lots;
         applyRoomSnapshot(S.mapRoomRow(data.room));
         return data;
@@ -1105,6 +1154,58 @@
     document.getElementById('btn-rejoin-host').addEventListener('click', () => rejoinAsHost());
     document.getElementById('host-rejoin-pin').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); rejoinAsHost(); } });
 
+    // Modal Limpar Salas Antigas / Zerar Tudo
+    async function loadCleanupRoomsList() {
+      const wrap = document.getElementById('cleanup-rooms-list');
+      if (!sb) { wrap.innerHTML = `<div style="font-size:0.8rem; color:#FDA4AF;">Sem conexão com o banco.</div>`; return; }
+      wrap.innerHTML = `<div style="font-size:0.8rem; color:var(--text-muted); padding:6px 0;">Carregando salas...</div>`;
+      try {
+        const { data, error } = await sb.rpc('leilao_list_rooms');
+        if (error) throw error;
+        const list = Array.isArray(data) ? data : [];
+        if (list.length === 0) {
+          wrap.innerHTML = `<div style="font-size:0.82rem; color:#6EE7B7; font-weight:800; text-align:center; padding:10px; background:rgba(16,185,129,0.12); border:1px solid rgba(16,185,129,0.35); border-radius:10px;">Nenhuma sala antiga encontrada ✅</div>`;
+          return;
+        }
+        wrap.innerHTML = list.map(r => {
+          const dt = r.updatedAt ? new Date(r.updatedAt).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+          return `
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:7px 10px; border-radius:9px; background:rgba(4,7,17,0.7); border:1px solid var(--border-subtle); font-size:0.78rem;">
+              <span><strong style="color:var(--gold-light); font-family:var(--font-mono);">Sala ${S.escapeHtml(r.roomCode)}</strong> • ${S.escapeHtml(r.playerCount)} participante(s)</span>
+              <small style="color:var(--text-muted);">${S.escapeHtml(dt)}</small>
+            </div>
+          `;
+        }).join('');
+      } catch (err) {
+        wrap.innerHTML = `<div style="font-size:0.8rem; color:#FDA4AF;">${S.escapeHtml(S.formatRpcError(err))}</div>`;
+      }
+    }
+
+    document.getElementById('btn-open-cleanup').addEventListener('click', () => {
+      document.getElementById('cleanup-confirm-input').value = '';
+      document.getElementById('modal-cleanup').classList.remove('hidden');
+      loadCleanupRoomsList();
+    });
+    document.getElementById('btn-close-cleanup').addEventListener('click', () => document.getElementById('modal-cleanup').classList.add('hidden'));
+    document.getElementById('btn-cleanup-reset-all').addEventListener('click', async () => {
+      if (!sb) return;
+      const confirmTxt = document.getElementById('cleanup-confirm-input').value.trim();
+      try {
+        const { data, error } = await sb.rpc('leilao_reset_all_rooms', { p_confirm: confirmTxt });
+        if (error) throw error;
+        S.clearAllLocalSessions(true);
+        document.getElementById('cleanup-confirm-input').value = '';
+        await loadCleanupRoomsList();
+        S.showToast(`🧹 ${data?.deleted_count ?? 0} sala(s) apagada(s)! Tudo zerado.`, 'success');
+      } catch (err) {
+        S.showToast(S.formatRpcError(err), 'warn');
+      }
+    });
+    document.getElementById('btn-cleanup-local-only').addEventListener('click', () => {
+      S.clearAllLocalSessions(true);
+      S.showToast('🔄 Cache local deste navegador limpo!', 'success');
+    });
+
     document.getElementById('btn-open-qr').addEventListener('click', openQrModal);
     document.getElementById('btn-close-qr').addEventListener('click', () => document.getElementById('modal-qr').classList.add('hidden'));
     document.getElementById('btn-top-whatsapp').addEventListener('click', () => {
@@ -1240,6 +1341,7 @@
     document.getElementById('btn-close-config').addEventListener('click', () => {
       document.getElementById('modal-config').classList.add('hidden');
       document.getElementById('btn-reset-confirm').classList.add('hidden');
+      document.getElementById('btn-delete-room-confirm').classList.add('hidden');
     });
     document.querySelectorAll('.cfg-tab').forEach(t => {
       t.addEventListener('click', () => {
@@ -1263,6 +1365,25 @@
         document.getElementById('btn-reset-confirm').classList.add('hidden');
         document.getElementById('modal-config').classList.add('hidden');
         S.showToast(`🔄 Leilão resetado com ${S.formatBRL(bal)} para todos!`, 'success');
+      }
+    });
+    document.getElementById('btn-delete-other-rooms').addEventListener('click', async () => {
+      const res = await hostAction('delete_other_rooms');
+      if (res) {
+        const n = Number(res.deleted_count || 0);
+        S.showToast(n > 0 ? `🧹 ${n} sala(s) antiga(s) apagada(s)!` : 'Nenhuma outra sala antiga encontrada.', 'success');
+      }
+    });
+    document.getElementById('btn-delete-room-ask').addEventListener('click', () => {
+      document.getElementById('btn-delete-room-confirm').classList.remove('hidden');
+    });
+    document.getElementById('btn-delete-room-confirm').addEventListener('click', async () => {
+      const res = await hostAction('delete_room');
+      if (res && res.deleted) {
+        document.getElementById('btn-delete-room-confirm').classList.add('hidden');
+        document.getElementById('modal-config').classList.add('hidden');
+        leaveRoom(true);
+        S.showToast('🗑️ Sala encerrada e removida do banco.', 'success');
       }
     });
     document.getElementById('btn-cfg-add-lot').addEventListener('click', () => {

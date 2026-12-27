@@ -38,6 +38,7 @@
     if (msg.includes('SALA_NAO_ENCONTRADA')) return 'Sala não encontrada. Confira o código de 4 dígitos.';
     if (msg.includes('PIN_INVALIDO')) return 'PIN do leiloeiro incorreto!';
     if (msg.includes('PIN_FORMATO_INVALIDO')) return 'Informe exatamente 4 dígitos numéricos para o PIN (ou deixe em branco).';
+    if (msg.includes('CONFIRMACAO_INVALIDA')) return 'Digite ZERAR para confirmar a limpeza total.';
     if (msg.includes('NOME_OBRIGATORIO')) return 'Digite um nome para continuar.';
     if (msg.includes('LOTE_ENCERRADO')) return 'Este lote já foi encerrado!';
     if (msg.includes('TEMPO_ESGOTADO')) return '⏱️ Tempo esgotado! Os lances estão travados aguardando o leiloeiro.';
@@ -73,6 +74,16 @@
 
   function clearKey(key) {
     try { localStorage.removeItem(key); } catch { /* ignore */ }
+  }
+
+  function clearAllLocalSessions(includePlayerId = false) {
+    [
+      'leilao_2027_session',
+      'leilao_2027_host_session',
+      'leilao_2027_tv_session',
+      'leilao_2027_player_session'
+    ].forEach(clearKey);
+    if (includePlayerId) clearKey(STORAGE_PLAYER_ID_KEY);
   }
 
   function getOrCreatePlayerId() {
@@ -420,6 +431,7 @@
     saveJson,
     loadJson,
     clearKey,
+    clearAllLocalSessions,
     getOrCreatePlayerId,
     createSupabaseClient,
     mapRoomRow,

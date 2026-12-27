@@ -23,6 +23,10 @@ Aplicação web multiplayer em tempo real com **3 URLs independentes** (uma para
 - Ao iniciar o tempo (`30s` / `60s`), todo lance nos últimos **5 segundos** renova o relógio para **`00:05`** (anti-sniping).
 - Quando o relógio chega em **`00:00`**, os lances são **travados automaticamente no banco e nos celulares** (`TEMPO_ESGOTADO`), aguardando o leiloeiro clicar em **🔨 VENDIDO!** (ou reiniciar o tempo em `↺`).
 
+## Limpeza e reset total
+- Na tela inicial do Leiloeiro, clique em **🧹 Limpar salas antigas (zerar tudo)** para ver todas as salas existentes e apagar tudo (digitando `ZERAR`) ou limpar o cache local do navegador.
+- Dentro de uma sala, em **⚙️ Config → 🔧 Saldo & Reset**, você também pode usar **Resetar Leilão** (reinicia só a sala atual), **Limpar outras salas antigas** ou **Encerrar e Apagar Esta Sala**.
+
 ## Segurança e isolamento
 - Projeto **Supabase dedicado e exclusivo** (`Leilao-Reveillon-2027`), 100% independente do AutoGestorWeb.
 - Itens secretos ficam em `leilao_room_secrets` (RLS ativado, sem acesso via API pública). Ações administrativas exigem o **PIN do leiloeiro**.

@@ -1,0 +1,13 @@
+-- =========================================================================
+-- Migration 011: Preservação Completa de Lotes + Correções da Auditoria
+-- 1. change_lot salva/restaura draftState (lances, líder, histórico, relógio
+--    e status expirado) de lotes não vendidos e recentBids/winnerId/winnerCoId
+--    de lotes já vendidos.
+-- 2. toggle_timer reinicia quando já expirado em vez de pausar em 00:00.
+-- 3. undo_bid restaura passo a passo usando metadados em recent_bids.
+-- 4. sell_lot grava winnerId e winnerCoId para checagem exata no celular.
+-- 5. update_player atualiza leader_name/leader_co_name ao renomear líder e
+--    remove_player limpa rascunhos em draftState caso o líder seja excluído.
+-- =========================================================================
+
+-- A definição completa atualizada está em supabase/SETUP_COMPLETO.sql.

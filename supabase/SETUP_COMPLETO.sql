@@ -115,7 +115,11 @@ begin
           'revealed', false,
           'status', coalesce(v_elem->>'status', 'pending'),
           'soldPrice', coalesce((v_elem->>'soldPrice')::integer, 0),
-          'winnerName', coalesce(v_elem->>'winnerName', '')
+          'winnerName', coalesce(v_elem->>'winnerName', ''),
+          'winnerId', v_elem->'winnerId',
+          'winnerCoId', v_elem->'winnerCoId',
+          'recentBids', coalesce(v_elem->'recentBids', '[]'::jsonb),
+          'draftState', v_elem->'draftState'
         )
       );
     end if;
@@ -576,7 +580,15 @@ begin
       jsonb_build_object(
         'amount', p_amount,
         'bidderName', v_bidder_label,
-        'at', v_now
+        'at', v_now,
+        'leaderId', v_pid,
+        'leaderName', coalesce(v_p1->>'avatar', '🥂') || ' ' || coalesce(v_p1->>'name', ''),
+        'leaderType', coalesce(v_p1->>'type', 'phone'),
+        'leaderCoId', v_co_id,
+        'leaderCoName', case
+          when v_p2 is not null then coalesce(v_p2->>'avatar', '🥂') || ' ' || coalesce(v_p2->>'name', '')
+          else ''
+        end
       )
     ) || case
            when jsonb_typeof(coalesce(v_room.recent_bids, '[]'::jsonb)) = 'array'
@@ -669,9 +681,21 @@ declare
   v_bal integer;
   v_elem jsonb;
   v_old_lot jsonb;
+  v_cur_lot jsonb;
+  v_draft jsonb;
+  v_next_bids jsonb;
+  v_top_bid jsonb;
+  v_is_expired boolean;
+  v_is_live boolean;
+  v_frozen_rem integer;
   v_new_full_lots jsonb;
+  v_clean_lots jsonb;
   v_new_players jsonb;
   v_clear_leader boolean;
+  v_new_leader_name text;
+  v_new_co_name text;
+  v_d_elem jsonb;
+  v_d_draft jsonb;
   v_deleted integer := 0;
   v_now bigint := (extract(epoch from clock_timestamp()) * 1000)::bigint;
 begin
@@ -829,7 +853,32 @@ begin
     returning * into v_room;
 
   elsif p_action = 'undo_bid' then
-    if v_room.previous_bid_state is not null then
+    v_next_bids := case
+      when jsonb_typeof(coalesce(v_room.recent_bids, '[]'::jsonb)) = 'array'
+           and jsonb_array_length(coalesce(v_room.recent_bids, '[]'::jsonb)) > 0
+        then coalesce(v_room.recent_bids, '[]'::jsonb) - 0
+      else '[]'::jsonb
+    end;
+    if jsonb_array_length(v_next_bids) > 0 then
+      v_top_bid := v_next_bids -> 0;
+    else
+      v_top_bid := null;
+    end if;
+
+    if v_top_bid is not null and nullif(coalesce(v_top_bid->>'leaderId', ''), '') is not null then
+      update public.leilao_rooms
+      set current_bid = coalesce((v_top_bid->>'amount')::integer, 0),
+          leader_id = nullif(v_top_bid->>'leaderId', ''),
+          leader_name = coalesce(v_top_bid->>'leaderName', v_top_bid->>'bidderName', ''),
+          leader_type = nullif(v_top_bid->>'leaderType', ''),
+          leader_co_id = nullif(v_top_bid->>'leaderCoId', ''),
+          leader_co_name = coalesce(v_top_bid->>'leaderCoName', ''),
+          previous_bid_state = null,
+          recent_bids = v_next_bids,
+          updated_at = now()
+      where room_code = v_code
+      returning * into v_room;
+    elsif v_room.previous_bid_state is not null then
       update public.leilao_rooms
       set current_bid = coalesce((v_room.previous_bid_state->>'currentBid')::integer, 0),
           leader_id = nullif(v_room.previous_bid_state->>'leaderId', ''),
@@ -838,12 +887,7 @@ begin
           leader_co_id = nullif(v_room.previous_bid_state->>'leaderCoId', ''),
           leader_co_name = coalesce(v_room.previous_bid_state->>'leaderCoName', ''),
           previous_bid_state = null,
-          recent_bids = case
-            when jsonb_typeof(coalesce(v_room.recent_bids, '[]'::jsonb)) = 'array'
-                 and jsonb_array_length(coalesce(v_room.recent_bids, '[]'::jsonb)) > 0
-              then coalesce(v_room.recent_bids, '[]'::jsonb) - 0
-            else '[]'::jsonb
-          end,
+          recent_bids = v_next_bids,
           updated_at = now()
       where room_code = v_code
       returning * into v_room;
@@ -914,10 +958,13 @@ begin
       v_winner_full := v_room.leader_name;
     end if;
 
-    v_lot := v_lot || jsonb_build_object(
+    v_lot := (v_lot - 'draftState') || jsonb_build_object(
       'status', 'sold',
       'soldPrice', v_room.current_bid,
-      'winnerName', v_winner_full
+      'winnerName', v_winner_full,
+      'winnerId', v_room.leader_id,
+      'winnerCoId', v_room.leader_co_id,
+      'recentBids', coalesce(v_room.recent_bids, '[]'::jsonb)
     );
     v_lots := jsonb_set(v_lots, array[v_idx::text], v_lot, true);
 
@@ -936,26 +983,114 @@ begin
       raise exception 'SEM_LOTES';
     end if;
     v_new_idx := greatest(0, least(coalesce((p_payload->>'index')::integer, 0), v_len - 1));
-    v_lot := v_lots -> v_new_idx;
+    if v_new_idx = v_idx then
+      return jsonb_build_object(
+        'room', to_jsonb(v_room),
+        'secret_lots', v_secret_lots,
+        'server_now_ms', v_now
+      );
+    end if;
 
-    update public.leilao_rooms
-    set current_lot_index = v_new_idx,
-        auction_started = (coalesce(v_lot->>'status', 'pending') = 'sold'),
-        start_countdown_end_at = null,
-        bidding_open = coalesce(v_lot->>'status', 'pending') <> 'sold',
-        current_bid = case when coalesce(v_lot->>'status', 'pending') = 'sold' then coalesce((v_lot->>'soldPrice')::integer, 0) else 0 end,
-        leader_id = null,
-        leader_name = case when coalesce(v_lot->>'status', 'pending') = 'sold' then coalesce(v_lot->>'winnerName', '') else '' end,
-        leader_type = null,
-        leader_co_id = null,
-        leader_co_name = '',
-        previous_bid_state = null,
-        recent_bids = '[]'::jsonb,
-        timer_end_at = null,
-        timer_paused_remaining = v_room.timer_duration * 1000,
-        updated_at = now()
-    where room_code = v_code
-    returning * into v_room;
+    -- Salva o estado completo (lances, líder, histórico e relógio) do lote que está saindo
+    v_cur_lot := v_lots -> v_idx;
+    if v_cur_lot is not null and coalesce(v_cur_lot->>'status', 'pending') <> 'sold' then
+      v_is_live := coalesce(v_room.auction_started, false)
+                   or (v_room.start_countdown_end_at is not null and v_now >= v_room.start_countdown_end_at);
+      v_is_expired := v_room.timer_end_at is not null and v_now >= v_room.timer_end_at;
+      v_frozen_rem := case
+        when v_is_expired then 0
+        when v_room.timer_end_at is not null then greatest(1000, (v_room.timer_end_at - v_now))::integer
+        else coalesce(v_room.timer_paused_remaining, v_room.timer_duration * 1000)
+      end;
+
+      if v_is_live or v_room.current_bid > 0 or jsonb_array_length(coalesce(v_room.recent_bids, '[]'::jsonb)) > 0 or v_is_expired then
+        v_draft := jsonb_build_object(
+          'auctionStarted', v_is_live,
+          'currentBid', v_room.current_bid,
+          'leaderId', v_room.leader_id,
+          'leaderName', v_room.leader_name,
+          'leaderType', v_room.leader_type,
+          'leaderCoId', v_room.leader_co_id,
+          'leaderCoName', v_room.leader_co_name,
+          'previousBidState', v_room.previous_bid_state,
+          'recentBids', coalesce(v_room.recent_bids, '[]'::jsonb),
+          'timerPausedRemaining', v_frozen_rem,
+          'timerExpired', v_is_expired
+        );
+        v_cur_lot := jsonb_set(v_cur_lot, '{draftState}', v_draft, true);
+      else
+        v_cur_lot := v_cur_lot - 'draftState';
+      end if;
+      v_lots := jsonb_set(v_lots, array[v_idx::text], v_cur_lot, true);
+    end if;
+
+    v_lot := v_lots -> v_new_idx;
+    if coalesce(v_lot->>'status', 'pending') = 'sold' then
+      update public.leilao_rooms
+      set lots = v_lots,
+          current_lot_index = v_new_idx,
+          auction_started = true,
+          start_countdown_end_at = null,
+          bidding_open = false,
+          current_bid = coalesce((v_lot->>'soldPrice')::integer, 0),
+          leader_id = nullif(coalesce(v_lot->>'winnerId', ''), ''),
+          leader_name = coalesce(v_lot->>'winnerName', ''),
+          leader_type = null,
+          leader_co_id = nullif(coalesce(v_lot->>'winnerCoId', ''), ''),
+          leader_co_name = '',
+          previous_bid_state = null,
+          recent_bids = coalesce(v_lot->'recentBids', '[]'::jsonb),
+          timer_end_at = null,
+          timer_paused_remaining = v_room.timer_duration * 1000,
+          updated_at = now()
+      where room_code = v_code
+      returning * into v_room;
+    elsif (v_lot ? 'draftState') and jsonb_typeof(v_lot->'draftState') = 'object' then
+      v_draft := v_lot->'draftState';
+      v_is_expired := coalesce((v_draft->>'timerExpired')::boolean, false);
+      update public.leilao_rooms
+      set lots = v_lots,
+          current_lot_index = v_new_idx,
+          auction_started = coalesce((v_draft->>'auctionStarted')::boolean, false),
+          start_countdown_end_at = null,
+          bidding_open = true,
+          current_bid = coalesce((v_draft->>'currentBid')::integer, 0),
+          leader_id = nullif(coalesce(v_draft->>'leaderId', ''), ''),
+          leader_name = coalesce(v_draft->>'leaderName', ''),
+          leader_type = nullif(coalesce(v_draft->>'leaderType', ''), ''),
+          leader_co_id = nullif(coalesce(v_draft->>'leaderCoId', ''), ''),
+          leader_co_name = coalesce(v_draft->>'leaderCoName', ''),
+          previous_bid_state = v_draft->'previousBidState',
+          recent_bids = coalesce(v_draft->'recentBids', '[]'::jsonb),
+          timer_end_at = case when v_is_expired then v_now - 1 else null end,
+          timer_paused_remaining = case
+            when v_is_expired then 0
+            else coalesce((v_draft->>'timerPausedRemaining')::integer, v_room.timer_duration * 1000)
+          end,
+          updated_at = now()
+      where room_code = v_code
+      returning * into v_room;
+    else
+      update public.leilao_rooms
+      set lots = v_lots,
+          current_lot_index = v_new_idx,
+          auction_started = false,
+          start_countdown_end_at = null,
+          bidding_open = true,
+          current_bid = 0,
+          leader_id = null,
+          leader_name = '',
+          leader_type = null,
+          leader_co_id = null,
+          leader_co_name = '',
+          previous_bid_state = null,
+          recent_bids = '[]'::jsonb,
+          timer_end_at = null,
+          timer_paused_remaining = v_room.timer_duration * 1000,
+          updated_at = now()
+      where room_code = v_code
+      returning * into v_room;
+    end if;
 
   elsif p_action = 'toggle_reveal' then
     v_lot := v_lots -> v_idx;
@@ -1025,13 +1160,23 @@ begin
 
   elsif p_action = 'toggle_timer' then
     if v_room.timer_end_at is not null then
-      v_rem := greatest(0, v_room.timer_end_at - v_now);
-      update public.leilao_rooms
-      set timer_end_at = null,
-          timer_paused_remaining = v_rem::integer,
-          updated_at = now()
-      where room_code = v_code
-      returning * into v_room;
+      if v_room.timer_end_at <= v_now then
+        -- Tempo já expirou: reinicia com a duração padrão em vez de pausar zerado
+        update public.leilao_rooms
+        set timer_end_at = v_now + (v_room.timer_duration * 1000)::bigint,
+            timer_paused_remaining = null,
+            updated_at = now()
+        where room_code = v_code
+        returning * into v_room;
+      else
+        v_rem := greatest(1000, v_room.timer_end_at - v_now);
+        update public.leilao_rooms
+        set timer_end_at = null,
+            timer_paused_remaining = v_rem::integer,
+            updated_at = now()
+        where room_code = v_code
+        returning * into v_room;
+      end if;
     else
       v_rem := case
         when coalesce(v_room.timer_paused_remaining, 0) > 0 then v_room.timer_paused_remaining
@@ -1096,6 +1241,8 @@ begin
       v_bal := greatest(0, least(coalesce((p_payload->>'balance')::integer, 0), 1000000));
       v_p1 := jsonb_set(v_p1, '{balance}', to_jsonb(v_bal), true);
     end if;
+    v_new_leader_name := v_room.leader_name;
+    v_new_co_name := v_room.leader_co_name;
     if p_payload ? 'name' and btrim(coalesce(p_payload->>'name', '')) <> '' then
       v_name := left(regexp_replace(btrim(p_payload->>'name'), '\s+', ' ', 'g'), 24);
       if exists (
@@ -1107,6 +1254,12 @@ begin
         raise exception 'NOME_JA_EXISTE';
       end if;
       v_p1 := jsonb_set(v_p1, '{name}', to_jsonb(v_name), true);
+      if v_room.leader_id = v_pid then
+        v_new_leader_name := coalesce(v_p1->>'avatar', '🥂') || ' ' || v_name;
+      end if;
+      if v_room.leader_co_id = v_pid then
+        v_new_co_name := coalesce(v_p1->>'avatar', '🥂') || ' ' || v_name;
+      end if;
     end if;
     if p_payload ? 'blocked' then
       v_new_blocked := coalesce((p_payload->>'blocked')::boolean, false);
@@ -1116,6 +1269,8 @@ begin
 
     update public.leilao_rooms
     set players = v_players,
+        leader_name = v_new_leader_name,
+        leader_co_name = v_new_co_name,
         updated_at = now()
     where room_code = v_code
     returning * into v_room;
@@ -1145,8 +1300,31 @@ begin
     v_players := v_players - v_pid;
     v_clear_leader := v_room.bidding_open and (v_room.leader_id = v_pid or v_room.leader_co_id = v_pid);
 
+    v_clean_lots := '[]'::jsonb;
+    for v_d_elem in select value from jsonb_array_elements(v_lots)
+    loop
+      if (v_d_elem ? 'draftState') and jsonb_typeof(v_d_elem->'draftState') = 'object' then
+        v_d_draft := v_d_elem->'draftState';
+        if (v_d_draft->>'leaderId') = v_pid or (v_d_draft->>'leaderCoId') = v_pid then
+          v_d_draft := v_d_draft || jsonb_build_object(
+            'currentBid', 0,
+            'leaderId', null,
+            'leaderName', '',
+            'leaderType', null,
+            'leaderCoId', null,
+            'leaderCoName', '',
+            'previousBidState', null,
+            'recentBids', '[]'::jsonb
+          );
+          v_d_elem := jsonb_set(v_d_elem, '{draftState}', v_d_draft, true);
+        end if;
+      end if;
+      v_clean_lots := v_clean_lots || jsonb_build_array(v_d_elem);
+    end loop;
+
     update public.leilao_rooms
-    set players = v_players,
+    set lots = v_clean_lots,
+        players = v_players,
         current_bid = case when v_clear_leader then 0 else current_bid end,
         leader_id = case when v_clear_leader then null else leader_id end,
         leader_name = case when v_clear_leader then '' else leader_name end,
@@ -1195,7 +1373,11 @@ begin
           'revealed', coalesce((v_old_lot->>'revealed')::boolean, false),
           'status', coalesce(v_old_lot->>'status', 'pending'),
           'soldPrice', coalesce((v_old_lot->>'soldPrice')::integer, 0),
-          'winnerName', coalesce(v_old_lot->>'winnerName', '')
+          'winnerName', coalesce(v_old_lot->>'winnerName', ''),
+          'winnerId', v_old_lot->'winnerId',
+          'winnerCoId', v_old_lot->'winnerCoId',
+          'recentBids', coalesce(v_old_lot->'recentBids', '[]'::jsonb),
+          'draftState', v_old_lot->'draftState'
         )
       );
     end loop;
@@ -1221,7 +1403,7 @@ begin
     for v_elem in select value from jsonb_array_elements(v_secret_lots)
     loop
       v_new_full_lots := v_new_full_lots || jsonb_build_array(
-        v_elem || jsonb_build_object(
+        (v_elem - 'draftState' - 'recentBids' - 'winnerId' - 'winnerCoId') || jsonb_build_object(
           'status', 'pending',
           'revealed', false,
           'soldPrice', 0,

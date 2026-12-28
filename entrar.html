@@ -387,7 +387,9 @@
         }
       } else if (lot.status === 'sold') {
         statusEl.className = 'sold';
-        const iWon = roomData.leaderId === me.id || roomData.leaderCoId === me.id || String(lot.winnerName || '').includes(me.name);
+        const iWon = lot.winnerId
+          ? (lot.winnerId === me.id || lot.winnerCoId === me.id)
+          : (roomData.leaderId === me.id || roomData.leaderCoId === me.id);
         statusEl.textContent = iWon
           ? `🏆 PARABÉNS! VOCÊ GANHOU POR ${S.formatBRL(lot.soldPrice)}!`
           : `🏆 GANHADOR(A): ${lot.winnerName} — ${S.formatBRL(lot.soldPrice)}!`;

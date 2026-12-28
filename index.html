@@ -417,6 +417,30 @@
   </div>
 
   <!-- =========================================================================
+       MODAL: CONFIRMAÇÃO AO TROCAR DE LOTE SEM VENDER
+       ========================================================================= -->
+  <div id="modal-change-lot-confirm" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:430px;">
+      <div class="modal-header">
+        <h3 class="modal-title">⚠️ Trocar de lote sem vender?</h3>
+        <button id="btn-close-change-lot" type="button" class="btn-close">✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="change-lot-confirm-msg" style="font-size:0.88rem; color:#F8FAFC; line-height:1.45;">
+          Este lote ainda tem lances em andamento e não foi marcado como <strong>VENDIDO</strong>.
+        </p>
+        <p style="font-size:0.78rem; color:#A7F3D0;">
+          ✅ Todos os lances, o vencedor provisório, o histórico e o relógio ficam <strong>salvos automaticamente</strong> se você trocar e voltar depois.
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-stay-on-lot" type="button" class="btn-secondary-dark" style="flex:1;">Ficar neste lote</button>
+        <button id="btn-proceed-change-lot" type="button" class="btn-primary-gold" style="flex:1;">Trocar (Salvar lances)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
        MODAL: CONFIGURAR TEMPO RESTANTE (5s A 600s)
        ========================================================================= -->
   <div id="modal-custom-timer" class="modal-backdrop hidden">
@@ -1857,8 +1881,45 @@
       document.getElementById('btn-sound').textContent = S.SoundFX.enabled ? '🔊' : '🔇';
     });
 
-    document.getElementById('btn-prev-lot').addEventListener('click', () => hostAction('change_lot', { index: roomData.currentLotIndex - 1 }));
-    document.getElementById('btn-next-lot').addEventListener('click', () => hostAction('change_lot', { index: roomData.currentLotIndex + 1 }));
+    let pendingTargetLotIdx = null;
+    function requestChangeLot(targetIdx) {
+      if (!roomData || targetIdx < 0 || targetIdx >= roomData.lots.length || targetIdx === roomData.currentLotIndex) return;
+      const lot = roomData.lots[roomData.currentLotIndex];
+      const hasProgress = lot && lot.status !== 'sold' && (roomData.currentBid > 0 || roomData.timerEndAt != null);
+      if (hasProgress) {
+        pendingTargetLotIdx = targetIdx;
+        const msgEl = document.getElementById('change-lot-confirm-msg');
+        if (msgEl) {
+          const curNum = roomData.currentLotIndex + 1;
+          const tgtNum = targetIdx + 1;
+          const bidTxt = roomData.currentBid > 0 ? ` com lance atual de <strong>${S.escapeHtml(S.formatBRL(roomData.currentBid))}</strong>` : '';
+          msgEl.innerHTML = `O <strong>Lote ${curNum}</strong> ainda não foi marcado como <strong>VENDIDO</strong>${bidTxt}. Deseja ir para o <strong>Lote ${tgtNum}</strong> mesmo assim?`;
+        }
+        document.getElementById('modal-change-lot-confirm').classList.remove('hidden');
+        return;
+      }
+      hostAction('change_lot', { index: targetIdx });
+    }
+
+    document.getElementById('btn-prev-lot').addEventListener('click', () => requestChangeLot(roomData.currentLotIndex - 1));
+    document.getElementById('btn-next-lot').addEventListener('click', () => requestChangeLot(roomData.currentLotIndex + 1));
+    document.getElementById('btn-close-change-lot').addEventListener('click', () => {
+      pendingTargetLotIdx = null;
+      document.getElementById('modal-change-lot-confirm').classList.add('hidden');
+    });
+    document.getElementById('btn-stay-on-lot').addEventListener('click', () => {
+      pendingTargetLotIdx = null;
+      document.getElementById('modal-change-lot-confirm').classList.add('hidden');
+    });
+    document.getElementById('btn-proceed-change-lot').addEventListener('click', async () => {
+      const idx = pendingTargetLotIdx;
+      pendingTargetLotIdx = null;
+      document.getElementById('modal-change-lot-confirm').classList.add('hidden');
+      if (idx !== null) {
+        const res = await hostAction('change_lot', { index: idx });
+        if (res) S.showToast(`💾 Lances do lote anterior salvos! Indo para o Lote ${idx + 1}.`, 'info');
+      }
+    });
     document.getElementById('btn-host-reveal').addEventListener('click', async () => {
       const res = await hostAction('toggle_reveal');
       if (!res) return;

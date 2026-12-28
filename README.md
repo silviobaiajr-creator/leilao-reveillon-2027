@@ -33,5 +33,5 @@ Aplicação web multiplayer em tempo real com **3 URLs independentes** (uma para
 - Dentro de uma sala, em **⚙️ Config → 🔧 Saldo & Reset**, você também pode usar **Resetar Leilão** (reinicia só a sala atual), **Limpar outras salas antigas** ou **Encerrar e Apagar Esta Sala**.
 
 ## Segurança e isolamento
-- Projeto **Supabase dedicado e exclusivo** (`Leilao-Reveillon-2027`), 100% independente do AutoGestorWeb.
+- Projeto **Supabase dedicado e exclusivo** (`Leilao-Familia-Baia`), 100% independente do AutoGestorWeb.
 - Itens secretos ficam em `leilao_room_secrets` (RLS ativado, sem acesso via API pública). Ações administrativas exigem o **PIN do leiloeiro**.

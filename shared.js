@@ -3,8 +3,8 @@
    Usado por index.html (Leiloeiro), tv.html (Telão) e entrar.html (Convidado)
    ========================================================================= */
 (function () {
-  const SUPABASE_URL = 'https://kzijdwkdnnbfcevblzac.supabase.co';
-  const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_59Xflrw7diBNYUfdU8KSAw_eqgIedi_';
+  const SUPABASE_URL = 'https://lkojrehlklcwfycrhgzq.supabase.co';
+  const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_R6GZNPe3Akdpi9QR-yymzg_ooxZWgfV';
   const STORAGE_PLAYER_ID_KEY = 'leilao_2027_player_id';
 
   const DEFAULT_LOTS = [

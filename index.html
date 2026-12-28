@@ -143,6 +143,7 @@
         </button>
         <button id="btn-toggle-entries-lock" type="button" class="btn-top lock-closed" title="Sala trancada para novos aparelhos (clique para reabrir)">🔒<span class="hide-sm">Trancado</span></button>
         <button id="btn-open-config" type="button" class="btn-top" title="Configurações">⚙️<span class="hide-sm">Config</span></button>
+        <button id="btn-open-report" type="button" class="btn-top gold" title="Relatório parcial ou final dos ganhadores para WhatsApp">🏆<span class="hide-sm">Relatório</span></button>
         <button id="btn-open-print" type="button" class="btn-top" title="Imprimir Notas e Placas A4">🖨️<span class="hide-sm">Imprimir</span></button>
         <button id="btn-host-exit" type="button" class="btn-top" title="Sair para tela inicial">Sair</button>
       </div>
@@ -622,6 +623,41 @@
           <div class="print-section-title">Placas Numeradas (#01 a #12) — Leilão da Família Baia</div>
           <div id="print-paddles-grid" class="paddles-print-grid-4"></div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================================
+       MODAL: RELATÓRIO DOS GANHADORES (PARCIAL / FINAL — WHATSAPP)
+       ========================================================================= -->
+  <div id="modal-report" class="modal-backdrop hidden">
+    <div class="modal-card" style="max-width:560px;">
+      <div class="modal-header">
+        <h3 class="modal-title">🏆 Relatório dos Ganhadores — WhatsApp</h3>
+        <button id="btn-close-report" type="button" class="btn-close">✕</button>
+      </div>
+      <div class="modal-body" style="gap:10px;">
+        <div id="report-summary-badge" style="font-size:0.8rem; font-weight:800; color:var(--gold-light); background:rgba(245,197,66,0.12); border:1px solid rgba(245,197,66,0.35); border-radius:10px; padding:8px 12px; text-align:center;">
+          📊 Parcial: 0 de 10 lotes arrematados
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:7px; background:rgba(4,7,17,0.65); border:1px solid var(--border-subtle); border-radius:12px; padding:10px 12px;">
+          <label style="display:flex; align-items:center; gap:8px; font-size:0.8rem; color:#E2E8F0; cursor:pointer;">
+            <input id="report-hide-unrevealed" type="checkbox" checked style="width:16px; height:16px; accent-color:var(--gold);" />
+            <span>🙈 Ocultar prêmios ainda não revelados (evita spoiler)</span>
+          </label>
+          <label style="display:flex; align-items:center; gap:8px; font-size:0.8rem; color:#E2E8F0; cursor:pointer;">
+            <input id="report-include-balance" type="checkbox" style="width:16px; height:16px; accent-color:var(--gold);" />
+            <span>💰 Incluir saldo restante em Baias (B$) no ranking</span>
+          </label>
+        </div>
+
+        <textarea id="report-preview-text" rows="13" class="input-dark" style="font-family:var(--font-sans); font-size:0.82rem; font-weight:500; line-height:1.45; resize:vertical; white-space:pre-wrap;"></textarea>
+        <span style="font-size:0.72rem; color:var(--text-muted);">💡 Você pode revisar ou editar o texto acima antes de enviar para o grupo da família.</span>
+      </div>
+      <div class="modal-footer" style="flex-wrap:wrap;">
+        <button id="btn-report-copy" type="button" class="btn-secondary-dark" style="padding:11px 14px; flex:1; min-width:150px;">📋 Copiar Mensagem</button>
+        <button id="btn-report-whatsapp" type="button" class="btn-whatsapp" style="flex:1.4; min-width:190px;">📲 Enviar no WhatsApp</button>
       </div>
     </div>
   </div>
@@ -1426,10 +1462,11 @@
       const btnSold = document.getElementById('btn-host-sold');
       const btnNext = document.getElementById('btn-host-next-lot');
       if (lot.status === 'sold') {
+        const isLastLot = roomData.currentLotIndex >= roomData.lots.length - 1;
         btnSold.classList.add('hidden');
         btnNext.classList.remove('hidden');
-        btnNext.disabled = roomData.currentLotIndex >= roomData.lots.length - 1;
-        btnNext.textContent = roomData.currentLotIndex < roomData.lots.length - 1 ? '➡️ PRÓXIMO LOTE' : '🏆 LEILÃO CONCLUÍDO!';
+        btnNext.disabled = false;
+        btnNext.textContent = isLastLot ? '🏆 RELATÓRIO FINAL (WHATSAPP)' : '➡️ PRÓXIMO LOTE';
       } else {
         btnSold.classList.remove('hidden');
         btnNext.classList.add('hidden');
@@ -1648,6 +1685,160 @@
         `;
         pGrid.appendChild(d);
       }
+    }
+
+    function buildWinnersReportText(room, sLots, opts) {
+      const options = opts || {};
+      const hideUnrevealed = options.hideUnrevealed !== false;
+      const includeBalance = Boolean(options.includeBalance);
+      const lots = Array.isArray(room && room.lots) ? room.lots : [];
+      const totalLots = lots.length;
+      const soldEntries = [];
+      lots.forEach((lot, idx) => {
+        if (lot && lot.status === 'sold') {
+          const sLot = (Array.isArray(sLots) && sLots[idx]) ? sLots[idx] : lot;
+          soldEntries.push({ idx, lotNumber: idx + 1, lot, sLot });
+        }
+      });
+      const soldCount = soldEntries.length;
+      const isFinal = totalLots > 0 && soldCount === totalLots;
+
+      const lines = [];
+      if (isFinal) {
+        lines.push('🎆🥂 *LEILÃO DA FAMÍLIA BAIA — RÉVEILLON 2027* 🥂🎆');
+        lines.push('🏆✨ *RELATÓRIO FINAL DOS GANHADORES!* ✨🏆');
+      } else {
+        lines.push('🥂🔥 *LEILÃO DA FAMÍLIA BAIA — RÉVEILLON 2027* 🔥🥂');
+        lines.push('📊✨ *RELATÓRIO PARCIAL DOS GANHADORES* ✨📊');
+        lines.push(`📦 _${soldCount} de ${totalLots} lotes arrematados até agora!_`);
+      }
+
+      lines.push('');
+      lines.push('━━━━━━━━━━━━━━━━━━━━━━');
+      lines.push('🎁 *LOTES ARREMATADOS* 🔨');
+      lines.push('━━━━━━━━━━━━━━━━━━━━━━');
+
+      let totalMoved = 0;
+      let prankCount = 0;
+      let topEntry = null;
+
+      if (soldCount === 0) {
+        lines.push('⏳ _Nenhum lote arrematado ainda — o pregão vai começar!_ 🔥');
+      } else {
+        soldEntries.forEach((entry) => {
+          const lot = entry.lot;
+          const sLot = entry.sLot;
+          const price = Number(lot.soldPrice || 0);
+          totalMoved += price;
+          if (!topEntry || price > Number(topEntry.lot.soldPrice || 0)) {
+            topEntry = entry;
+          }
+          const isRevealed = Boolean(lot.revealed);
+          const itemType = (sLot && sLot.type) || lot.type || 'good';
+          const itemName = (sLot && sLot.secretItem) || lot.secretItem || 'Prêmio Surpresa';
+          let prizeText;
+          if (!isRevealed && hideUnrevealed) {
+            prizeText = '📦 _Prêmio ainda secreto!_';
+          } else if (itemType === 'prank') {
+            prankCount += 1;
+            prizeText = `😂 *Pegadinha:* ${itemName}`;
+          } else {
+            prizeText = `🎁 ${itemName}`;
+          }
+          const winner = lot.winnerName || 'Participante';
+          lines.push(`🔹 *Lote ${entry.lotNumber}* — 👑 *${winner}*`);
+          lines.push(`   💰 *${S.formatBRL(price)}* • ${prizeText}`);
+        });
+      }
+
+      const players = Object.values((room && room.players) || {}).sort((a, b) => {
+        const wDiff = (b.wins || 0) - (a.wins || 0);
+        if (wDiff !== 0) return wDiff;
+        const bDiff = (b.balance || 0) - (a.balance || 0);
+        if (bDiff !== 0) return bDiff;
+        return String(a.name || '').localeCompare(String(b.name || ''), 'pt-BR');
+      });
+
+      if (players.length > 0) {
+        lines.push('');
+        lines.push('━━━━━━━━━━━━━━━━━━━━━━');
+        lines.push('🏅 *RANKING DA FAMÍLIA* 🏆');
+        lines.push('━━━━━━━━━━━━━━━━━━━━━━');
+        players.forEach((p, idx) => {
+          const wins = Number(p.wins || 0);
+          let medal = '🔸';
+          if (wins > 0) {
+            if (idx === 0) medal = '🥇';
+            else if (idx === 1) medal = '🥈';
+            else if (idx === 2) medal = '🥉';
+            else medal = '🎖️';
+          }
+          const avatar = p.avatar || '🥂';
+          const balPart = includeBalance ? ` • 💵 Saldo: *${S.formatBRL(p.balance || 0)}*` : '';
+          lines.push(`${medal} ${avatar} *${p.name}* — 🏆 ${wins} ${wins === 1 ? 'prêmio' : 'prêmios'}${balPart}`);
+        });
+      }
+
+      if (soldCount > 0) {
+        lines.push('');
+        lines.push('━━━━━━━━━━━━━━━━━━━━━━');
+        lines.push('📈 *DESTAQUES DA NOITE* ✨');
+        lines.push('━━━━━━━━━━━━━━━━━━━━━━');
+        if (topEntry) {
+          lines.push(`💎 *Maior lance:* *${S.formatBRL(topEntry.lot.soldPrice || 0)}* (${topEntry.lot.winnerName || 'Participante'} no Lote ${topEntry.lotNumber})`);
+        }
+        lines.push(`🤑 *Total movimentado:* *${S.formatBRL(totalMoved)}*`);
+        if (prankCount > 0) {
+          lines.push(`😂 *Pegadinhas arrematadas:* ${prankCount} ${prankCount === 1 ? 'vez' : 'vezes'}!`);
+        }
+        if (!isFinal) {
+          const remaining = Math.max(0, totalLots - soldCount);
+          lines.push(`⏳ *Faltam:* ${remaining} ${remaining === 1 ? 'lote' : 'lotes'} para o grande final!`);
+        }
+      }
+
+      lines.push('');
+      lines.push('━━━━━━━━━━━━━━━━━━━━━━');
+      if (isFinal) {
+        lines.push('🥂✨ *Feliz 2027, Família Baia!* 🎆🎉❤️');
+      } else {
+        lines.push('🔥🔨 *O leilão continua! Preparem suas Baias (B$)!* 🥂✨');
+      }
+      return lines.join('\n');
+    }
+
+    function refreshReportPreview() {
+      if (!roomData) return;
+      const lots = Array.isArray(roomData.lots) ? roomData.lots : [];
+      const soldCount = lots.filter(l => l && l.status === 'sold').length;
+      const totalLots = lots.length;
+      const isFinal = totalLots > 0 && soldCount === totalLots;
+
+      const badge = document.getElementById('report-summary-badge');
+      badge.textContent = isFinal
+        ? `🏆 Final: Todos os ${totalLots} lotes arrematados!`
+        : `📊 Parcial: ${soldCount} de ${totalLots} lotes arrematados`;
+
+      const hideUnrevealed = document.getElementById('report-hide-unrevealed').checked;
+      const includeBalance = document.getElementById('report-include-balance').checked;
+      const sourceSecrets = (Array.isArray(secretLots) && secretLots.length) ? secretLots : lots;
+      document.getElementById('report-preview-text').value = buildWinnersReportText(
+        roomData,
+        sourceSecrets,
+        { hideUnrevealed, includeBalance }
+      );
+    }
+
+    function openReportModal() {
+      if (!roomData) return;
+      const lots = Array.isArray(roomData.lots) ? roomData.lots : [];
+      const soldCount = lots.filter(l => l && l.status === 'sold').length;
+      const isFinal = lots.length > 0 && soldCount === lots.length;
+
+      document.getElementById('report-hide-unrevealed').checked = true;
+      document.getElementById('report-include-balance').checked = isFinal;
+      refreshReportPreview();
+      document.getElementById('modal-report').classList.remove('hidden');
     }
 
     // --- EVENTOS ---
@@ -1940,7 +2131,14 @@
       S.Confetti.launch(110);
       if (lot) S.showToast(`🔨 VENDIDO para ${lot.winnerName} por ${S.formatBRL(lot.soldPrice)}!`, 'success');
     });
-    document.getElementById('btn-host-next-lot').addEventListener('click', () => hostAction('change_lot', { index: roomData.currentLotIndex + 1 }));
+    document.getElementById('btn-host-next-lot').addEventListener('click', () => {
+      if (!roomData) return;
+      if (roomData.currentLotIndex >= roomData.lots.length - 1) {
+        openReportModal();
+      } else {
+        hostAction('change_lot', { index: roomData.currentLotIndex + 1 });
+      }
+    });
     document.getElementById('btn-host-exit').addEventListener('click', () => leaveRoom(true));
 
     document.querySelectorAll('#host-mobile-tabs .mob-tab-btn').forEach(btn => {
@@ -2104,6 +2302,19 @@
     document.getElementById('btn-close-print').addEventListener('click', () => document.getElementById('modal-print').classList.add('hidden'));
     ['print-what', 'print-bill-kit', 'print-paddle-size'].forEach(id => document.getElementById(id).addEventListener('change', renderPrintModal));
     document.getElementById('btn-do-print').addEventListener('click', () => window.print());
+
+    document.getElementById('btn-open-report').addEventListener('click', openReportModal);
+    document.getElementById('btn-close-report').addEventListener('click', () => document.getElementById('modal-report').classList.add('hidden'));
+    ['report-hide-unrevealed', 'report-include-balance'].forEach(id => {
+      document.getElementById(id).addEventListener('change', refreshReportPreview);
+    });
+    document.getElementById('btn-report-copy').addEventListener('click', () => {
+      S.copyText(document.getElementById('report-preview-text').value, '📋 Relatório copiado! Cole no grupo da família!');
+    });
+    document.getElementById('btn-report-whatsapp').addEventListener('click', () => {
+      const text = document.getElementById('report-preview-text').value || '';
+      window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank', 'noopener');
+    });
 
     window.addEventListener('DOMContentLoaded', async () => {
       S.Confetti.init();

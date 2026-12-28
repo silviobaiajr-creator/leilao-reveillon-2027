@@ -1566,7 +1566,7 @@ body.tv-body {
 
 @media print {
   html, body { height: auto !important; max-height: none !important; width: auto !important; overflow: visible !important; background: #FFFFFF !important; color: #000000 !important; }
-  .screen, #confetti-canvas, #toast-wrap, #modal-bid, #modal-qr, #modal-tv-qr, #modal-rejoin, #modal-pre-lots, #modal-config, #modal-manual-player { display: none !important; }
+  .screen, #confetti-canvas, #toast-wrap, #modal-bid, #modal-qr, #modal-tv-qr, #modal-rejoin, #modal-pre-lots, #modal-config, #modal-manual-player, #modal-report, #modal-change-lot-confirm { display: none !important; }
   #modal-print { display: block !important; position: static !important; background: #FFFFFF !important; padding: 0 !important; backdrop-filter: none !important; }
   #print-modal-card { max-width: none !important; max-height: none !important; border: none !important; border-radius: 0 !important; box-shadow: none !important; }
   .print-toolbar { display: none !important; }

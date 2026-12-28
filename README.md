@@ -7,7 +7,7 @@ Aplicação web multiplayer em tempo real com **3 URLs independentes** (uma para
    https://silviobaiajr-creator.github.io/leilao-reveillon-2027/
    - Abre direto a tela limpa para **configurar e criar a sala** (saldo inicial livre de `B$ 1` a `B$ 1.000.000`, tempo padrão de `5s` a `600s`, PIN opcional e edição prévia dos lotes).
    - No rodapé tem um link discreto para retomar uma sala já criada (código + PIN).
-   - Dentro da sala: botão **📲 WhatsApp** (1 clique), **QR Code**, link da TV, cola secreta do prêmio, placas manuais, consórcio, cronômetro, configurações e impressão A4.
+   - Dentro da sala: botão **📲 WhatsApp** (1 clique), **QR Code**, link da TV, cola secreta do prêmio, placas manuais, consórcio, cronômetro, configurações, **🏆 Relatório** (parcial e final com emojis pronto para o WhatsApp da família) e impressão A4.
 2. **📺 Telão da TV (somente leitura — sem PIN e sem configurações):**
    https://silviobaiajr-creator.github.io/leilao-reveillon-2027/tv.html
    - Aceita `?sala=XXXX` para entrar direto (ex.: `tv.html?sala=4829`).

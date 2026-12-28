@@ -1275,10 +1275,11 @@
         playersList.forEach(p => {
           const isLeader = lot.status !== 'sold' && roomData.leaderId === p.id;
           const isPartner = lot.status !== 'sold' && roomData.leaderCoId === p.id;
+          const isBlocked = Boolean(p.blocked);
           const btn = document.createElement('button');
           btn.type = 'button';
-          btn.disabled = !isLive || lot.status === 'sold' || expired;
-          btn.className = `player-tile ${p.type === 'phone' ? 'phone-type' : ''} ${isLeader ? 'is-leader' : ''} ${isPartner ? 'is-partner' : ''} ${p.balance <= 0 ? 'broke' : ''}`;
+          btn.disabled = !isLive || lot.status === 'sold' || expired || isBlocked;
+          btn.className = `player-tile ${p.type === 'phone' ? 'phone-type' : ''} ${isLeader ? 'is-leader' : ''} ${isPartner ? 'is-partner' : ''} ${isBlocked ? 'blocked' : ''} ${p.balance <= 0 ? 'broke' : ''}`;
           btn.innerHTML = `
             <div class="pt-top">
               <span class="pt-type-badge ${p.type === 'phone' ? 'phone' : 'manual'}">${p.type === 'phone' ? '📱 Celular' : '🏷️ Manual'}</span>
@@ -1287,8 +1288,9 @@
             <div class="pt-name">${S.escapeHtml(p.avatar)} ${S.escapeHtml(p.name)}</div>
             <div class="pt-bottom">
               <span class="pt-balance ${p.balance <= 0 ? 'zero' : ''}">${S.escapeHtml(S.formatBRL(p.balance))}</span>
-              ${isLeader ? '<span style="font-size:0.65rem; font-weight:900; color:var(--gold-light);">👑 LÍDER</span>' : ''}
-              ${isPartner ? '<span style="font-size:0.65rem; font-weight:900; color:#67E8F9;">🤝 SÓCIO</span>' : ''}
+              ${isBlocked ? '<span style="font-size:0.65rem; font-weight:900; color:#FDA4AF;">🚫 BLOQUEADO</span>' : ''}
+              ${!isBlocked && isLeader ? '<span style="font-size:0.65rem; font-weight:900; color:var(--gold-light);">👑 LÍDER</span>' : ''}
+              ${!isBlocked && isPartner ? '<span style="font-size:0.65rem; font-weight:900; color:#67E8F9;">🤝 SÓCIO</span>' : ''}
             </div>
           `;
           btn.addEventListener('click', () => openManualBidModal(p.id));
@@ -1325,7 +1327,7 @@
       const sel = document.getElementById('bid-consorcio-select');
       sel.innerHTML = '<option value="">Não, lance individual</option>';
       Object.values(roomData.players || {}).forEach(other => {
-        if (other.id !== playerId && other.balance > 0) {
+        if (other.id !== playerId && other.balance > 0 && !other.blocked) {
           const opt = document.createElement('option');
           opt.value = other.id;
           opt.textContent = `${other.avatar} ${other.name} (${S.formatBRL(other.balance)})`;
@@ -1402,6 +1404,7 @@
         return;
       }
       list.forEach(p => {
+        const isBlocked = Boolean(p.blocked);
         const row = document.createElement('div');
         row.className = 'cfg-row';
         row.style.flexDirection = 'row';
@@ -1409,15 +1412,20 @@
         row.style.justifyContent = 'space-between';
         row.style.gap = '8px';
         row.style.flexWrap = 'wrap';
+        if (isBlocked) {
+          row.style.borderColor = 'rgba(244,63,94,0.55)';
+          row.style.background = 'rgba(136,19,55,0.22)';
+        }
         row.innerHTML = `
           <div style="display:flex; align-items:center; gap:6px; flex:1; min-width:160px;">
             <span style="font-size:1.15rem;">${S.escapeHtml(p.avatar)}</span>
             <input type="text" maxlength="24" class="input-dark cfg-p-name" data-pid="${S.escapeHtml(p.id)}" value="${S.escapeHtml(p.name)}" style="padding:5px 8px; font-size:0.84rem;" />
-            <small style="color:var(--text-muted); white-space:nowrap;">${p.type === 'phone' ? 'Celular' : 'Manual'}</small>
+            <small style="color:${isBlocked ? '#FDA4AF' : 'var(--text-muted)'}; font-weight:${isBlocked ? '800' : '400'}; white-space:nowrap;">${isBlocked ? '🚫 Bloqueado' : (p.type === 'phone' ? 'Celular' : 'Manual')}</small>
           </div>
-          <div style="display:flex; gap:6px; align-items:center;">
+          <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
             <input type="number" min="0" step="1" class="input-dark cfg-p-bal" data-pid="${S.escapeHtml(p.id)}" value="${S.escapeHtml(p.balance)}" style="width:86px; padding:5px 8px; font-family:var(--font-mono);" />
-            <button type="button" class="btn-secondary-dark cfg-p-del" data-pid="${S.escapeHtml(p.id)}" style="padding:5px 8px; border-color:#FB7185; color:#FDA4AF;">🗑️</button>
+            <button type="button" class="btn-secondary-dark cfg-p-block" data-pid="${S.escapeHtml(p.id)}" title="${isBlocked ? 'Desbloquear participante' : 'Bloquear participante'}" style="padding:5px 9px; border-color:${isBlocked ? '#34D399' : '#F59E0B'}; color:${isBlocked ? '#6EE7B7' : '#FDE68A'};">${isBlocked ? '🔓 Desbloquear' : '🔒 Bloquear'}</button>
+            <button type="button" class="btn-secondary-dark cfg-p-del" data-pid="${S.escapeHtml(p.id)}" title="Excluir participante" style="padding:5px 8px; border-color:#FB7185; color:#FDA4AF;">🗑️</button>
           </div>
         `;
         pList.appendChild(row);
@@ -1433,6 +1441,19 @@
         el.addEventListener('change', async (e) => {
           const balance = Math.max(0, Math.floor(Number(e.target.value) || 0));
           if (await hostAction('update_player', { playerId: e.target.dataset.pid, balance })) S.showToast(`Saldo atualizado para ${S.formatBRL(balance)}.`, 'success');
+        });
+      });
+      pList.querySelectorAll('.cfg-p-block').forEach(el => {
+        el.addEventListener('click', async (e) => {
+          const pid = e.currentTarget.dataset.pid;
+          const res = await hostAction('toggle_block_player', { playerId: pid });
+          if (res && res.room) {
+            const updated = S.mapRoomRow(res.room).players?.[pid];
+            if (updated) {
+              S.showToast(updated.blocked ? `🚫 ${updated.name} bloqueado(a).` : `🔓 ${updated.name} desbloqueado(a)!`, updated.blocked ? 'warn' : 'success');
+            }
+            renderConfigPlayers();
+          }
         });
       });
       pList.querySelectorAll('.cfg-p-del').forEach(el => {

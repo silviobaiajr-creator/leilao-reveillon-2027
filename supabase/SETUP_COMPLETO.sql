@@ -445,6 +445,10 @@ begin
     raise exception 'PARTICIPANTE_NAO_ENCONTRADO';
   end if;
 
+  if coalesce((v_p1->>'blocked')::boolean, false) then
+    raise exception 'PARTICIPANTE_BLOQUEADO';
+  end if;
+
   if v_co_id is not null or coalesce(v_p1->>'type', 'phone') = 'manual' or v_pin is not null then
     select * into v_secret from public.leilao_room_secrets where room_code = v_code;
     if not found or v_pin is null or v_secret.host_pin <> v_pin then
@@ -456,6 +460,9 @@ begin
     v_p2 := v_room.players -> v_co_id;
     if v_p2 is null then
       raise exception 'SOCIO_NAO_ENCONTRADO';
+    end if;
+    if coalesce((v_p2->>'blocked')::boolean, false) then
+      raise exception 'SOCIO_BLOQUEADO';
     end if;
   end if;
 
@@ -582,6 +589,7 @@ declare
   v_pay2 integer;
   v_winner_full text;
   v_new_revealed boolean;
+  v_new_blocked boolean;
   v_seconds integer;
   v_auto_start boolean;
   v_rem bigint;
@@ -962,6 +970,30 @@ begin
       end if;
       v_p1 := jsonb_set(v_p1, '{name}', to_jsonb(v_name), true);
     end if;
+    if p_payload ? 'blocked' then
+      v_new_blocked := coalesce((p_payload->>'blocked')::boolean, false);
+      v_p1 := jsonb_set(v_p1, '{blocked}', to_jsonb(v_new_blocked), true);
+    end if;
+    v_players := jsonb_set(v_players, array[v_pid], v_p1, true);
+
+    update public.leilao_rooms
+    set players = v_players,
+        updated_at = now()
+    where room_code = v_code
+    returning * into v_room;
+
+  elsif p_action = 'toggle_block_player' then
+    v_pid := btrim(coalesce(p_payload->>'playerId', ''));
+    if not (v_players ? v_pid) then
+      raise exception 'PARTICIPANTE_NAO_ENCONTRADO';
+    end if;
+    v_p1 := v_players -> v_pid;
+    if p_payload ? 'blocked' then
+      v_new_blocked := coalesce((p_payload->>'blocked')::boolean, false);
+    else
+      v_new_blocked := not coalesce((v_p1->>'blocked')::boolean, false);
+    end if;
+    v_p1 := jsonb_set(v_p1, '{blocked}', to_jsonb(v_new_blocked), true);
     v_players := jsonb_set(v_players, array[v_pid], v_p1, true);
 
     update public.leilao_rooms
@@ -1071,7 +1103,7 @@ begin
       v_new_players := jsonb_set(
         v_new_players,
         array[v_pid],
-        v_p1 || jsonb_build_object('balance', v_room.starting_balance, 'wins', 0),
+        v_p1 || jsonb_build_object('balance', v_room.starting_balance, 'wins', 0, 'blocked', false),
         true
       );
     end loop;

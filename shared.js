@@ -49,6 +49,8 @@
     if (msg.includes('LOTES_MINIMO_UM')) return 'A sala precisa ter pelo menos 1 lote.';
     if (msg.includes('CONSORCIO_INVALIDO')) return 'Escolha um sócio diferente para o consórcio.';
     if (msg.includes('PARTICIPANTE_NAO_ENCONTRADO')) return 'Participante não encontrado na sala.';
+    if (msg.includes('PARTICIPANTE_BLOQUEADO')) return '🚫 Você está temporariamente bloqueado(a) pelo leiloeiro.';
+    if (msg.includes('SOCIO_BLOQUEADO')) return '🚫 O sócio selecionado está bloqueado pelo leiloeiro.';
     if (msg.includes('VALOR_INVALIDO')) return 'Informe um valor de lance válido.';
     if (msg.includes('LANCE_SUPERADO:')) {
       const cur = msg.split('LANCE_SUPERADO:')[1].trim().split(/\s/)[0];
@@ -175,7 +177,7 @@
     const pKeys = Object.keys(r.players || {}).sort();
     const playersPart = pKeys.map(k => {
       const p = r.players[k] || {};
-      return `${k}:${p.name}:${p.avatar}:${p.balance}:${p.wins}`;
+      return `${k}:${p.name}:${p.avatar}:${p.balance}:${p.wins}:${p.blocked ? 1 : 0}`;
     }).join('~');
     return [
       r.roomCode,

@@ -337,7 +337,11 @@
       }
 
       const statusEl = document.getElementById('player-status-banner');
-      if (!isLive) {
+      const isBlocked = Boolean(me.blocked);
+      if (isBlocked && lot.status !== 'sold') {
+        statusEl.className = 'expired';
+        statusEl.textContent = '🚫 Você está temporariamente bloqueado(a) pelo leiloeiro.';
+      } else if (!isLive) {
         if (counting) {
           statusEl.className = 'losing';
           statusEl.textContent = `🚀 Prepare o dedo! Lote ${lotNum} libera no zero!`;
@@ -367,7 +371,7 @@
         statusEl.textContent = 'Nenhum lance ainda — dê o primeiro!';
       }
 
-      const canBid = isLive && lot.status !== 'sold' && roomData.biddingOpen && !expired && !isWinning;
+      const canBid = !isBlocked && isLive && lot.status !== 'sold' && roomData.biddingOpen && !expired && !isWinning;
       document.querySelectorAll('#player-quick-grid .p-bid-btn').forEach(btn => {
         const inc = Number(btn.dataset.inc);
         const target = curBid + inc;

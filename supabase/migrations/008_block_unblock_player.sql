@@ -1,0 +1,11 @@
+-- =========================================================================
+-- Migration 008: Bloquear e Desbloquear Participantes Temporariamente
+-- Adiciona ação 'toggle_block_player' em leilao_host_action, suporte
+-- opcional a 'blocked' em 'update_player', bloqueio real no servidor em
+-- leilao_place_bid (PARTICIPANTE_BLOQUEADO / SOCIO_BLOQUEADO) e limpeza
+-- de blocked = false apenas em reset_auction.
+-- Reconexão via leilao_join_player preserva blocked = true para impedir
+-- burlar o bloqueio limpando o cache do navegador.
+-- =========================================================================
+
+-- A definição completa atualizada está em supabase/SETUP_COMPLETO.sql.

@@ -1,0 +1,11 @@
+-- =========================================================================
+-- Migration 007: Nome Único Normalizado & Reconexão Preservando Saldo Real
+-- Se um participante limpar o cache do navegador e entrar com o mesmo nome
+-- (ignorando maiúsculas/minúsculas, acentos e espaços extras), ele reconecta
+-- automaticamente à conta original mantendo o saldo real e vitórias,
+-- sem duplicar participantes nem resetar o saldo.
+-- =========================================================================
+
+-- A definição completa atualizada de public.leilao_normalize_name,
+-- public.leilao_join_player e public.leilao_host_action está em
+-- supabase/SETUP_COMPLETO.sql.

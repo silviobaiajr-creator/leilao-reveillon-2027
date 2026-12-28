@@ -137,7 +137,7 @@
   <script>
     const S = window.LeilaoShared;
     const PLAYER_SESSION_KEY = 'leilao_2027_player_session';
-    const currentPlayerId = S.getOrCreatePlayerId();
+    let currentPlayerId = S.getOrCreatePlayerId();
 
     let sb = null;
     let currentRoomCode = null;
@@ -254,7 +254,7 @@
           lastLiveFlag = true;
           renderPlayer();
           if (navigator.vibrate) navigator.vibrate([70, 40, 120]);
-          S.showToast('🚀 Leilão iniciado! Faça seu lance!', 'success');
+          S.showToast(`🚀 Lote ${roomData.currentLotIndex + 1} liberado! Faça seu lance!`, 'success');
           return;
         }
         if (lastLiveFlag === null) lastLiveFlag = isLive;
@@ -309,20 +309,21 @@
       preCard.classList.toggle('hidden', isLive);
       lotCard.classList.toggle('hidden', !isLive);
 
+      const lotNum = roomData.currentLotIndex + 1;
       if (!isLive) {
         preCard.classList.toggle('counting', counting);
         document.getElementById('player-prestart-kicker').textContent = counting
-          ? '🚀 O LEILÃO VAI COMEÇAR EM:'
-          : '⏳ Sala Aberta • Aguardando Início';
+          ? `🚀 O LOTE ${lotNum} COMEÇA EM:`
+          : (lotNum === 1 ? '⏳ Sala Aberta • Aguardando Lote 1' : `⏳ Próximo Prêmio • Aguardando Lote ${lotNum}`);
         const cEl = document.getElementById('player-prestart-clock');
         cEl.classList.toggle('hidden', !counting);
         if (counting) cEl.textContent = S.formatTimer(S.getStartCountdownMs(roomData, serverOffsetMs)).text;
         document.getElementById('player-prestart-msg').textContent = counting
-          ? 'Fique atento! Assim que zerar, os botões liberam na hora!'
-          : 'Você já está dentro da sala! Aguarde o leiloeiro dar a largada.';
+          ? 'Fique atento! No zero a dica aparece e os botões liberam na hora!'
+          : (lotNum === 1 ? 'Você já está dentro da sala! Aguarde o leiloeiro dar a largada.' : `Aguarde a permissão do leiloeiro para iniciar o Lote ${lotNum}.`);
         document.getElementById('player-prestart-count').textContent = `👥 ${pCount} participante${pCount === 1 ? '' : 's'} conectado${pCount === 1 ? '' : 's'}`;
       } else {
-        document.getElementById('player-lot-num').textContent = `Lote ${roomData.currentLotIndex + 1} de ${roomData.lots.length}`;
+        document.getElementById('player-lot-num').textContent = `Lote ${lotNum} de ${roomData.lots.length}`;
         document.getElementById('player-clue-text').textContent = `"${lot.clue}"`;
 
         const revCard = document.getElementById('player-revealed-card');
@@ -339,10 +340,10 @@
       if (!isLive) {
         if (counting) {
           statusEl.className = 'losing';
-          statusEl.textContent = '🚀 Prepare o dedo! Os botões vão liberar no zero!';
+          statusEl.textContent = `🚀 Prepare o dedo! Lote ${lotNum} libera no zero!`;
         } else {
           statusEl.className = 'idle';
-          statusEl.textContent = '🔒 Aguardando o leiloeiro iniciar o leilão...';
+          statusEl.textContent = `🔒 Aguardando o leiloeiro liberar o Lote ${lotNum}...`;
         }
       } else if (lot.status === 'sold') {
         statusEl.className = 'sold';
@@ -405,14 +406,26 @@
         if (error) throw error;
 
         syncServerClock(data.server_now_ms);
+        if (data.player_id && String(data.player_id) !== currentPlayerId) {
+          currentPlayerId = String(data.player_id);
+          S.setPlayerId(currentPlayerId);
+        }
+        const meRow = data.room?.players?.[currentPlayerId];
+        const resolvedName = meRow?.name || name;
         currentRoomCode = code;
         selectedAvatar = avatar;
-        S.saveJson(PLAYER_SESSION_KEY, { roomCode: code, playerName: name, avatar });
+        S.saveJson(PLAYER_SESSION_KEY, { roomCode: code, playerName: resolvedName, avatar });
 
         showScreen('screen-player');
         applyRoomSnapshot(S.mapRoomRow(data.room));
         subscribeToRoom(code, { room: data.room, server_now_ms: data.server_now_ms });
-        if (!silentFail) S.showToast(`🥂 Bem-vindo(a) à Sala ${code}!`, 'success');
+        if (!silentFail) {
+          if (data.reconnected) {
+            S.showToast(`🔄 Conta reconectada! Saldo real mantido: ${S.formatBRL(meRow?.balance ?? 0)}.`, 'success');
+          } else {
+            S.showToast(`🥂 Bem-vindo(a) à Sala ${code}!`, 'success');
+          }
+        }
         return true;
       } catch (err) {
         if (!silentFail) S.showToast(S.formatRpcError(err), 'error');

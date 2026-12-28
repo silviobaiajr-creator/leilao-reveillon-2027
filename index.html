@@ -54,7 +54,7 @@
       </div>
 
       <div>
-        <span class="field-label">🚀 Contagem regressiva para iniciar o leilão</span>
+        <span class="field-label">🚀 Contagem regressiva antes de cada lote</span>
         <div class="bal-selector" id="setup-start-selector">
           <button type="button" class="bal-pill" data-sec="0">Sem (0s)</button>
           <button type="button" class="bal-pill" data-sec="15">15s</button>
@@ -187,7 +187,7 @@
         <div id="host-start-card" class="host-start-card hidden">
           <div id="host-start-waiting">
             <div class="host-start-head">
-              <span>⏳ Sala Aberta — Aguardando iniciar</span>
+              <span id="host-start-waiting-title">⏳ Lote 1 — Aguardando sua permissão</span>
               <span id="host-waiting-players" style="color:#67E8F9;">0 participantes</span>
             </div>
             <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap; margin-top:7px;">
@@ -202,14 +202,14 @@
               </div>
             </div>
             <div style="display:flex; gap:7px; margin-top:8px;">
-              <button id="btn-host-begin-countdown" type="button" class="btn-primary-gold" style="flex:2; padding:10px 12px; font-size:0.88rem;">🚀 INICIAR LEILÃO (30s)</button>
-              <button id="btn-host-start-now" type="button" class="btn-secondary-dark" style="flex:1; font-size:0.78rem;">⚡ Iniciar Agora</button>
+              <button id="btn-host-begin-countdown" type="button" class="btn-primary-gold" style="flex:2; padding:10px 12px; font-size:0.88rem;">🚀 INICIAR LOTE 1 (30s)</button>
+              <button id="btn-host-start-now" type="button" class="btn-secondary-dark" style="flex:1; font-size:0.78rem;">⚡ Liberar Agora</button>
             </div>
           </div>
 
           <div id="host-start-counting" class="hidden">
             <div class="host-start-head" style="margin-bottom:6px;">
-              <span>🚀 INICIANDO EM:</span>
+              <span id="host-start-counting-title">🚀 LOTE 1 INICIA EM:</span>
               <span id="host-start-clock" class="host-start-clock">00:30</span>
             </div>
             <div style="display:flex; gap:7px;">
@@ -496,7 +496,7 @@
             <span style="font-size:0.74rem; color:var(--text-muted);">Atualiza a duração padrão dos lotes e o tempo restante na TV e celulares imediatamente.</span>
           </div>
           <div class="cfg-row">
-            <label style="font-size:0.8rem; font-weight:800; color:var(--gold-light);">🚀 Contagem Regressiva de Início (0s a 600s)</label>
+            <label style="font-size:0.8rem; font-weight:800; color:var(--gold-light);">🚀 Contagem Regressiva Antes de Cada Lote (0s a 600s)</label>
             <div class="field-row" style="flex-wrap:wrap;">
               <div class="inline-input-group" style="flex:1; min-width:130px;">
                 <input id="cfg-start-sec-input" type="number" min="0" max="600" step="1" inputmode="numeric" value="30" />
@@ -504,7 +504,7 @@
               </div>
               <button id="btn-cfg-save-start-sec" type="button" class="btn-primary-gold" style="width:auto; padding:8px 14px; font-size:0.8rem;">💾 Salvar Contagem</button>
             </div>
-            <span style="font-size:0.74rem; color:var(--text-muted);">Define a contagem padrão ao iniciar uma sala ou após clicar em "Resetar Leilão".</span>
+            <span style="font-size:0.74rem; color:var(--text-muted);">Define a contagem padrão ao liberar cada lote.</span>
           </div>
           <div class="cfg-row" style="border-color:rgba(244,63,94,0.4); background:rgba(136,19,55,0.2);">
             <strong style="color:#FDA4AF; font-size:0.88rem;">Resetar Leilão</strong>
@@ -639,7 +639,8 @@
       const btn = document.getElementById('btn-host-begin-countdown');
       if (!inp || !btn) return;
       const val = clampStartSeconds(inp.value);
-      btn.textContent = (val === null || val === 0) ? '🚀 INICIAR LEILÃO AGORA' : `🚀 INICIAR LEILÃO (${val}s)`;
+      const lotNum = roomData ? (roomData.currentLotIndex + 1) : 1;
+      btn.textContent = (val === null || val === 0) ? `🚀 LIBERAR LOTE ${lotNum} AGORA` : `🚀 INICIAR LOTE ${lotNum} (${val}s)`;
     }
 
     function clampBalance(v) {
@@ -1068,7 +1069,7 @@
           lastLiveFlag = true;
           lastBeepSec = -1;
           renderHost();
-          S.showToast('🚀 Leilão iniciado! Lances liberados!', 'success');
+          S.showToast(`🚀 Lote ${roomData.currentLotIndex + 1} liberado! Lances abertos!`, 'success');
           if (!roomData.auctionStarted && !finalizeStartInFlight) {
             finalizeStartInFlight = true;
             await hostAction('start_auction_now');
@@ -1148,8 +1149,8 @@
         statusBadge.textContent = 'EM ABERTO';
         statusBadge.className = 'status-badge open';
       }
-      document.getElementById('btn-prev-lot').disabled = !isLive || roomData.currentLotIndex === 0;
-      document.getElementById('btn-next-lot').disabled = !isLive || roomData.currentLotIndex === roomData.lots.length - 1;
+      document.getElementById('btn-prev-lot').disabled = counting || roomData.currentLotIndex === 0;
+      document.getElementById('btn-next-lot').disabled = counting || roomData.currentLotIndex === roomData.lots.length - 1;
 
       document.getElementById('btn-host-toggle-secret').textContent = showSecretInHost ? '🙈 Ocultar' : '👁️ Ver';
       document.getElementById('host-secret-content').classList.toggle('hidden', !showSecretInHost);
@@ -1189,12 +1190,15 @@
       const startCard = document.getElementById('host-start-card');
       const banner = document.getElementById('host-leader-banner');
       const pCount = Object.keys(roomData.players || {}).length;
+      const lotNum = roomData.currentLotIndex + 1;
       if (!isLive) {
         startCard.classList.remove('hidden');
         startCard.classList.toggle('counting', counting);
         banner.classList.add('hidden');
         document.getElementById('host-start-waiting').classList.toggle('hidden', counting);
         document.getElementById('host-start-counting').classList.toggle('hidden', !counting);
+        document.getElementById('host-start-waiting-title').textContent = `⏳ Lote ${lotNum} — Aguardando sua permissão`;
+        document.getElementById('host-start-counting-title').textContent = `🚀 LOTE ${lotNum} INICIA EM:`;
         document.getElementById('host-waiting-players').textContent = `${pCount} participante${pCount === 1 ? '' : 's'}`;
         if (!counting) {
           const hsInp = document.getElementById('host-start-sec-input');
@@ -1548,16 +1552,19 @@
     document.getElementById('btn-host-begin-countdown').addEventListener('click', async () => {
       const sec = clampStartSeconds(document.getElementById('host-start-sec-input').value);
       if (sec === null) { S.showToast('Informe entre 0 e 600 segundos.', 'warn'); return; }
+      const lotNum = roomData ? (roomData.currentLotIndex + 1) : 1;
       const res = await hostAction('begin_start_countdown', { seconds: sec });
-      if (res) S.showToast(sec > 0 ? `🚀 Contagem iniciada (${sec}s)!` : '🚀 Leilão iniciado! Lances liberados!', 'success');
+      if (res) S.showToast(sec > 0 ? `🚀 Contagem do Lote ${lotNum} iniciada (${sec}s)!` : `🚀 Lote ${lotNum} liberado! Lances abertos!`, 'success');
     });
     document.getElementById('btn-host-start-now').addEventListener('click', async () => {
+      const lotNum = roomData ? (roomData.currentLotIndex + 1) : 1;
       const res = await hostAction('start_auction_now');
-      if (res) S.showToast('🚀 Leilão iniciado! Lances liberados!', 'success');
+      if (res) S.showToast(`🚀 Lote ${lotNum} liberado! Lances abertos!`, 'success');
     });
     document.getElementById('btn-host-skip-countdown').addEventListener('click', async () => {
+      const lotNum = roomData ? (roomData.currentLotIndex + 1) : 1;
       const res = await hostAction('start_auction_now');
-      if (res) S.showToast('🚀 Leilão liberado imediatamente!', 'success');
+      if (res) S.showToast(`🚀 Lote ${lotNum} liberado imediatamente!`, 'success');
     });
     document.getElementById('btn-host-cancel-countdown').addEventListener('click', async () => {
       const res = await hostAction('cancel_start_countdown');

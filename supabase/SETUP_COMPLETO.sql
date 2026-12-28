@@ -267,6 +267,21 @@ $$;
 revoke all on function public.leilao_get_room(text) from public;
 grant execute on function public.leilao_get_room(text) to anon, authenticated;
 
+create or replace function public.leilao_normalize_name(p_name text)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+  select translate(
+    lower(regexp_replace(btrim(coalesce(p_name, '')), '\s+', ' ', 'g')),
+    'áàâãäéèêëíìîïóòôõöúùûüçñ',
+    'aaaaaeeeeiiiiooooouuuucn'
+  );
+$$;
+
+revoke all on function public.leilao_normalize_name(text) from public, anon, authenticated;
+
 create or replace function public.leilao_join_player(
   p_room_code text,
   p_player_id text,
@@ -281,17 +296,22 @@ as $$
 declare
   v_code text := btrim(coalesce(p_room_code, ''));
   v_pid text := btrim(coalesce(p_player_id, ''));
-  v_name text := left(btrim(coalesce(p_name, '')), 24);
+  v_name text := left(regexp_replace(btrim(coalesce(p_name, '')), '\s+', ' ', 'g'), 24);
+  v_norm_name text := public.leilao_normalize_name(v_name);
   v_avatar text := left(btrim(coalesce(p_avatar, '🥂')), 8);
   v_room public.leilao_rooms;
   v_players jsonb;
   v_existing jsonb;
+  v_match_id text;
+  v_match_player jsonb;
+  v_final_pid text;
+  v_reconnected boolean := false;
   v_now bigint := (extract(epoch from clock_timestamp()) * 1000)::bigint;
 begin
   if v_pid = '' or length(v_pid) > 80 then
     raise exception 'ID_INVALIDO';
   end if;
-  if v_name = '' then
+  if v_norm_name = '' then
     raise exception 'NOME_OBRIGATORIO';
   end if;
   if v_avatar = '' then
@@ -309,10 +329,27 @@ begin
 
   v_players := coalesce(v_room.players, '{}'::jsonb);
 
+  select key, value
+  into v_match_id, v_match_player
+  from jsonb_each(v_players)
+  where public.leilao_normalize_name(value->>'name') = v_norm_name
+  limit 1;
+
   if v_players ? v_pid then
+    if v_match_id is not null and v_match_id <> v_pid then
+      raise exception 'NOME_JA_EXISTE';
+    end if;
     v_existing := v_players -> v_pid;
     v_existing := v_existing || jsonb_build_object('name', v_name, 'avatar', v_avatar);
     v_players := jsonb_set(v_players, array[v_pid], v_existing, true);
+    v_final_pid := v_pid;
+    v_reconnected := false;
+  elsif v_match_id is not null then
+    -- Reconecta à conta existente preservando saldo real, vitórias e joinedAt
+    v_existing := v_match_player || jsonb_build_object('avatar', v_avatar, 'type', 'phone');
+    v_players := jsonb_set(v_players, array[v_match_id], v_existing, true);
+    v_final_pid := v_match_id;
+    v_reconnected := true;
   else
     v_players := jsonb_set(
       v_players,
@@ -328,6 +365,8 @@ begin
       ),
       true
     );
+    v_final_pid := v_pid;
+    v_reconnected := false;
   end if;
 
   update public.leilao_rooms
@@ -338,6 +377,8 @@ begin
 
   return jsonb_build_object(
     'room', to_jsonb(v_room),
+    'player_id', v_final_pid,
+    'reconnected', v_reconnected,
     'server_now_ms', v_now
   );
 end;
@@ -753,6 +794,8 @@ begin
 
     update public.leilao_rooms
     set current_lot_index = v_new_idx,
+        auction_started = (coalesce(v_lot->>'status', 'pending') = 'sold'),
+        start_countdown_end_at = null,
         bidding_open = coalesce(v_lot->>'status', 'pending') <> 'sold',
         current_bid = case when coalesce(v_lot->>'status', 'pending') = 'sold' then coalesce((v_lot->>'soldPrice')::integer, 0) else 0 end,
         leader_id = null,
@@ -864,9 +907,16 @@ begin
     returning * into v_room;
 
   elsif p_action = 'add_manual_player' then
-    v_name := left(btrim(coalesce(p_payload->>'name', '')), 24);
-    if v_name = '' then
+    v_name := left(regexp_replace(btrim(coalesce(p_payload->>'name', '')), '\s+', ' ', 'g'), 24);
+    if public.leilao_normalize_name(v_name) = '' then
       raise exception 'NOME_OBRIGATORIO';
+    end if;
+    if exists (
+      select 1
+      from jsonb_each(v_players)
+      where public.leilao_normalize_name(value->>'name') = public.leilao_normalize_name(v_name)
+    ) then
+      raise exception 'NOME_JA_EXISTE';
     end if;
     v_pid := 'manual_' || v_now::text || '_' || floor(random() * 1000)::integer::text;
     v_players := jsonb_set(
@@ -901,7 +951,15 @@ begin
       v_p1 := jsonb_set(v_p1, '{balance}', to_jsonb(v_bal), true);
     end if;
     if p_payload ? 'name' and btrim(coalesce(p_payload->>'name', '')) <> '' then
-      v_name := left(btrim(p_payload->>'name'), 24);
+      v_name := left(regexp_replace(btrim(p_payload->>'name'), '\s+', ' ', 'g'), 24);
+      if exists (
+        select 1
+        from jsonb_each(v_players)
+        where key <> v_pid
+          and public.leilao_normalize_name(value->>'name') = public.leilao_normalize_name(v_name)
+      ) then
+        raise exception 'NOME_JA_EXISTE';
+      end if;
       v_p1 := jsonb_set(v_p1, '{name}', to_jsonb(v_name), true);
     end if;
     v_players := jsonb_set(v_players, array[v_pid], v_p1, true);

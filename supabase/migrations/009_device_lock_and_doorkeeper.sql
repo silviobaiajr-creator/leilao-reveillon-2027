@@ -1,0 +1,11 @@
+-- =========================================================================
+-- Migration 009: Trava 1 Participante por Aparelho + Porteiro da Sala
+-- * Colunas entries_locked e pending_join_requests em leilao_rooms
+-- * leilao_join_player: impede aparelho já cadastrado de trocar nome/duplicar,
+--   mantém reconexão pelo mesmo nome mesmo com sala trancada e enfileira
+--   novos atrasados em pending_join_requests quando entries_locked = true.
+-- * leilao_host_action: auto-tranca ao iniciar Lote 1 e adiciona ações
+--   'toggle_entries_lock', 'approve_join_request' e 'reject_join_request'.
+-- =========================================================================
+
+-- A definição completa atualizada está em supabase/SETUP_COMPLETO.sql.

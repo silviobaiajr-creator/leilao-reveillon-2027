@@ -136,6 +136,7 @@
         <button id="btn-add-manual-player" type="button" class="btn-top gold" title="Adicionar participante sem celular">
           <span>+</span><span class="hide-sm">Placa</span>
         </button>
+        <button id="btn-toggle-entries-lock" type="button" class="btn-top lock-open" title="Trancar/Destrancar entrada de novos participantes">🔓<span class="hide-sm">Aberto</span></button>
         <button id="btn-open-config" type="button" class="btn-top" title="Configurações">⚙️<span class="hide-sm">Config</span></button>
         <button id="btn-open-print" type="button" class="btn-top" title="Imprimir Notas e Placas A4">🖨️<span class="hide-sm">Imprimir</span></button>
         <button id="btn-host-exit" type="button" class="btn-top" title="Sair para tela inicial">Sair</button>
@@ -220,6 +221,7 @@
         </div>
 
         <div id="host-leader-banner" class="idle"></div>
+        <div id="host-pending-card" class="host-pending-card hidden"></div>
         <div id="host-players-grid"></div>
         <div class="host-auction-footer">
           <button id="btn-host-sold" type="button" disabled>🔨 VENDIDO!</button>
@@ -506,6 +508,14 @@
             </div>
             <span style="font-size:0.74rem; color:var(--text-muted);">Define a contagem padrão ao liberar cada lote.</span>
           </div>
+          <div class="cfg-row" style="border-color:rgba(245,158,11,0.48); background:rgba(120,53,15,0.18);">
+            <strong style="color:var(--gold-light); font-size:0.86rem;">🚪 Porteiro da Sala (Novas Entradas)</strong>
+            <span id="cfg-entries-lock-status" style="font-size:0.75rem; color:#E2E8F0;">Sala aberta — novos participantes entram direto.</span>
+            <div>
+              <button id="btn-cfg-toggle-entries-lock" type="button" class="btn-secondary-dark">🔒 Trancar Novas Entradas</button>
+            </div>
+            <span style="font-size:0.72rem; color:var(--text-muted);">Quando trancada, quem já estava dentro reconecta normalmente, e qualquer aparelho novo precisa da sua aprovação em 1 clique. Tranca automaticamente ao iniciar o Lote 1.</span>
+          </div>
           <div class="cfg-row" style="border-color:rgba(244,63,94,0.4); background:rgba(136,19,55,0.2);">
             <strong style="color:#FDA4AF; font-size:0.88rem;">Resetar Leilão</strong>
             <span style="font-size:0.76rem; color:#CBD5E1;">Reabre todos os lotes, zera os lances e restaura o saldo inicial de todos os participantes da sala.</span>
@@ -695,6 +705,17 @@
       });
       const startInp = document.getElementById('cfg-start-sec-input');
       if (startInp) startInp.value = String(roomData.startCountdownSeconds ?? 30);
+      const locked = Boolean(roomData.entriesLocked);
+      const lockStatus = document.getElementById('cfg-entries-lock-status');
+      const lockBtn = document.getElementById('btn-cfg-toggle-entries-lock');
+      if (lockStatus) {
+        lockStatus.textContent = locked
+          ? '🔒 Sala trancada — novos aparelhos precisam da sua aprovação.'
+          : '🔓 Sala aberta — novos participantes entram direto pelo QR Code.';
+      }
+      if (lockBtn) {
+        lockBtn.textContent = locked ? '🔓 Reabrir Entradas Livres' : '🔒 Trancar Novas Entradas';
+      }
     }
 
     async function applyStartingBalance(rawVal) {
@@ -765,6 +786,14 @@
 
     function applyRoomSnapshot(nextData) {
       if (!S.shouldApplySnapshot(roomData, nextData)) return;
+      const prevPending = roomData ? (roomData.pendingJoinRequests || {}) : {};
+      const nextPending = nextData.pendingJoinRequests || {};
+      const newReqIds = Object.keys(nextPending).filter(id => !prevPending[id]);
+      if (roomData && newReqIds.length > 0) {
+        const firstReq = nextPending[newReqIds[0]];
+        S.SoundFX.playBid();
+        S.showToast(`🔔 Novo pedido de entrada: ${firstReq?.name || 'Participante'}`, 'warn');
+      }
       const sameLot = roomData && roomData.currentLotIndex === nextData.currentLotIndex;
       if (sameLot && nextData.currentBid > roomData.currentBid) {
         S.SoundFX.playBid();
@@ -1129,6 +1158,18 @@
       document.getElementById('btn-t-antisnipe').classList.toggle('active-on', Boolean(roomData.antiSniping));
       document.getElementById('btn-sound').textContent = S.SoundFX.enabled ? '🔊' : '🔇';
 
+      const entriesLocked = Boolean(roomData.entriesLocked);
+      const topLockBtn = document.getElementById('btn-toggle-entries-lock');
+      if (topLockBtn) {
+        topLockBtn.className = `btn-top ${entriesLocked ? 'lock-closed' : 'lock-open'}`;
+        topLockBtn.innerHTML = entriesLocked
+          ? '🔒<span class="hide-sm">Trancado</span>'
+          : '🔓<span class="hide-sm">Aberto</span>';
+        topLockBtn.title = entriesLocked
+          ? 'Sala trancada para novos aparelhos (clique para reabrir)'
+          : 'Sala aberta para novas entradas (clique para trancar)';
+      }
+
       ['btn-t30', 'btn-t60', 'host-timer-display', 'btn-t-toggle', 'btn-t-reset'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.disabled = !isLive;
@@ -1252,6 +1293,46 @@
         banner.innerHTML = expired
           ? `<div style="color:#FECDD3; font-size:0.9rem; font-weight:800;">🔒 Tempo esgotado sem lances — clique em ↺ para reabrir o tempo.</div>`
           : `<div style="color:var(--text-muted); font-size:0.88rem; font-weight:700;">Aguardando lances pelo celular ou clique em um participante abaixo</div>`;
+      }
+
+      const pendingCard = document.getElementById('host-pending-card');
+      const pendingList = Object.values(roomData.pendingJoinRequests || {}).sort((a, b) => (a.requestedAt || 0) - (b.requestedAt || 0));
+      if (pendingList.length === 0) {
+        pendingCard.classList.add('hidden');
+        pendingCard.innerHTML = '';
+      } else {
+        pendingCard.classList.remove('hidden');
+        pendingCard.innerHTML = `
+          <div class="host-pending-head">
+            <span>🔔 Pedidos de Entrada (${pendingList.length})</span>
+            <span style="color:#FDE68A; font-weight:700;">1 clique para decidir</span>
+          </div>
+          ${pendingList.map(q => `
+            <div class="pending-row">
+              <span class="pending-name">${S.escapeHtml(q.avatar || '🥂')} ${S.escapeHtml(q.name || '')}</span>
+              <div class="pending-actions">
+                <button type="button" class="btn-mini active-on btn-approve-req" data-pid="${S.escapeHtml(q.id)}" style="padding:5px 9px;">✅ Aprovar</button>
+                <button type="button" class="btn-mini btn-reject-req" data-pid="${S.escapeHtml(q.id)}" style="padding:5px 9px; background:rgba(244,63,94,0.22); border:1px solid rgba(244,63,94,0.5); color:#FECDD3;">❌ Recusar</button>
+              </div>
+            </div>
+          `).join('')}
+        `;
+        pendingCard.querySelectorAll('.btn-approve-req').forEach(b => {
+          b.addEventListener('click', async (e) => {
+            const pid = e.currentTarget.dataset.pid;
+            const reqName = roomData.pendingJoinRequests?.[pid]?.name || 'Participante';
+            const res = await hostAction('approve_join_request', { playerId: pid });
+            if (res) S.showToast(`✅ ${reqName} aprovado(a) na sala!`, 'success');
+          });
+        });
+        pendingCard.querySelectorAll('.btn-reject-req').forEach(b => {
+          b.addEventListener('click', async (e) => {
+            const pid = e.currentTarget.dataset.pid;
+            const reqName = roomData.pendingJoinRequests?.[pid]?.name || 'Participante';
+            const res = await hostAction('reject_join_request', { playerId: pid });
+            if (res) S.showToast(`❌ Pedido de ${reqName} recusado.`, 'info');
+          });
+        });
       }
 
       const grid = document.getElementById('host-players-grid');
@@ -1832,6 +1913,22 @@
       }
     });
     document.getElementById('bid-modal-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); document.getElementById('btn-confirm-bid').click(); } });
+
+    async function handleToggleEntriesLock() {
+      const res = await hostAction('toggle_entries_lock');
+      if (res && res.room) {
+        const locked = Boolean(S.mapRoomRow(res.room).entriesLocked);
+        renderConfigGeneralState();
+        S.showToast(
+          locked
+            ? '🔒 Novas entradas trancadas! Atrasados precisarão da sua aprovação.'
+            : '🔓 Novas entradas liberadas!',
+          locked ? 'warn' : 'success'
+        );
+      }
+    }
+    document.getElementById('btn-toggle-entries-lock').addEventListener('click', handleToggleEntriesLock);
+    document.getElementById('btn-cfg-toggle-entries-lock').addEventListener('click', handleToggleEntriesLock);
 
     document.getElementById('btn-open-config').addEventListener('click', () => {
       renderConfigModal();

@@ -66,6 +66,21 @@
   </section>
 
   <!-- =========================================================================
+       TELA DE AGUARDO DE APROVAÇÃO (QUANDO A SALA ESTÁ TRANCADA / PORTEIRO)
+       ========================================================================= -->
+  <section id="screen-player-pending" class="screen center-screen hidden">
+    <div class="hero-header">
+      <div class="hero-badge" style="border-color:rgba(251,191,36,0.65); color:#FEF08A;">🔒 Porteiro Ativo • Sala Trancada</div>
+      <h1 class="hero-title">⏳ Aguardando Aprovação</h1>
+    </div>
+    <div class="setup-card" style="border-color:rgba(251,191,36,0.55); text-align:center;">
+      <p id="pending-player-info" style="font-size:0.98rem; color:#F8FAFC; line-height:1.45;">Seu pedido foi enviado ao leiloeiro. Assim que ele aprovar, você entra automaticamente!</p>
+      <div style="font-size:0.78rem; color:var(--text-muted);">Mantenha esta tela aberta — ela libera sozinha em tempo real.</div>
+      <button id="btn-cancel-pending" type="button" class="btn-secondary-dark" style="width:100%;">Cancelar e voltar</button>
+    </div>
+  </section>
+
+  <!-- =========================================================================
        TELA DE LANCES DO PARTICIPANTE (DICA COMPACTA + 8 BOTÕES GRANDES 2×4)
        ========================================================================= -->
   <section id="screen-player" class="screen hidden">
@@ -149,8 +164,12 @@
     let lastLiveFlag = null;
     let serverOffsetMs = 0;
 
+    let isPendingApproval = false;
+    let pendingName = '';
+    let pendingAvatar = '🥂';
+
     function showScreen(id) {
-      ['screen-player-join', 'screen-player'].forEach(s => {
+      ['screen-player-join', 'screen-player-pending', 'screen-player'].forEach(s => {
         document.getElementById(s).classList.toggle('hidden', s !== id);
       });
     }
@@ -279,6 +298,23 @@
 
     function renderPlayer() {
       if (!roomData) return;
+      if (isPendingApproval) {
+        const approvedMe = roomData.players?.[currentPlayerId];
+        if (approvedMe) {
+          isPendingApproval = false;
+          S.persistDeviceIdentity(currentRoomCode, currentPlayerId);
+          S.saveJson(PLAYER_SESSION_KEY, { roomCode: currentRoomCode, playerName: approvedMe.name, avatar: approvedMe.avatar });
+          showScreen('screen-player');
+          if (navigator.vibrate) navigator.vibrate([70, 40, 120]);
+          S.showToast('✅ Entrada aprovada pelo leiloeiro!', 'success');
+        } else if (!roomData.pendingJoinRequests?.[currentPlayerId]) {
+          S.showToast('❌ Sua entrada foi recusada pelo leiloeiro.', 'error');
+          leaveRoom();
+          return;
+        } else {
+          return;
+        }
+      }
       const me = roomData.players?.[currentPlayerId];
       if (!me) {
         S.showToast('Você foi removido da sala pelo leiloeiro.', 'warn');
@@ -401,6 +437,9 @@
       }
 
       try {
+        const boundPid = await S.resolveRoomBoundPlayerId(code);
+        if (boundPid) currentPlayerId = boundPid;
+
         const { data, error } = await sb.rpc('leilao_join_player', {
           p_room_code: code,
           p_player_id: currentPlayerId,
@@ -412,8 +451,29 @@
         syncServerClock(data.server_now_ms);
         if (data.player_id && String(data.player_id) !== currentPlayerId) {
           currentPlayerId = String(data.player_id);
-          S.setPlayerId(currentPlayerId);
         }
+
+        if (data.pending_approval) {
+          isPendingApproval = true;
+          pendingName = name;
+          pendingAvatar = avatar;
+          currentRoomCode = code;
+          await S.persistDeviceIdentity(null, currentPlayerId);
+          const infoEl = document.getElementById('pending-player-info');
+          if (infoEl) {
+            infoEl.textContent = `Seu pedido como ${avatar} ${name} na Sala ${code} foi enviado ao leiloeiro. Assim que ele aprovar, você entra automaticamente!`;
+          }
+          showScreen('screen-player-pending');
+          roomData = S.mapRoomRow(data.room);
+          subscribeToRoom(code, { room: data.room, server_now_ms: data.server_now_ms });
+          if (!silentFail) {
+            S.showToast('⏳ Pedido enviado! Aguarde o leiloeiro aprovar.', 'warn');
+          }
+          return true;
+        }
+
+        isPendingApproval = false;
+        await S.persistDeviceIdentity(code, currentPlayerId);
         const meRow = data.room?.players?.[currentPlayerId];
         const resolvedName = meRow?.name || name;
         currentRoomCode = code;
@@ -424,7 +484,9 @@
         applyRoomSnapshot(S.mapRoomRow(data.room));
         subscribeToRoom(code, { room: data.room, server_now_ms: data.server_now_ms });
         if (!silentFail) {
-          if (data.reconnected) {
+          if (data.device_locked) {
+            S.showToast(`🔒 Este aparelho já pertence a ${resolvedName} (1 participante por aparelho).`, 'warn');
+          } else if (data.reconnected) {
             S.showToast(`🔄 Conta reconectada! Saldo real mantido: ${S.formatBRL(meRow?.balance ?? 0)}.`, 'success');
           } else {
             S.showToast(`🥂 Bem-vindo(a) à Sala ${code}!`, 'success');
@@ -478,6 +540,8 @@
       S.clearKey(PLAYER_SESSION_KEY);
       currentRoomCode = null;
       roomData = null;
+      isPendingApproval = false;
+      pendingName = '';
       lastExpiredFlag = false;
       lastLiveFlag = null;
       showScreen('screen-player-join');
@@ -506,6 +570,7 @@
     document.getElementById('btn-join-player').addEventListener('click', () => joinAsPlayer());
     document.getElementById('join-player-name').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); joinAsPlayer(); } });
     document.getElementById('btn-player-exit').addEventListener('click', leaveRoom);
+    document.getElementById('btn-cancel-pending').addEventListener('click', leaveRoom);
 
     document.querySelectorAll('#player-quick-grid .p-bid-btn').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -536,6 +601,8 @@
       }
       statusTxt.textContent = 'Pronto para entrar ao vivo!';
       dot.style.background = '#10B981';
+
+      currentPlayerId = await S.resolveDevicePlayerId();
 
       const params = new URLSearchParams(window.location.search);
       const salaParam = (params.get('sala') || '').trim().slice(0, 4);

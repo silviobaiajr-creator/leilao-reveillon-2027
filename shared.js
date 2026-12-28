@@ -51,6 +51,7 @@
     if (msg.includes('PARTICIPANTE_NAO_ENCONTRADO')) return 'Participante não encontrado na sala.';
     if (msg.includes('PARTICIPANTE_BLOQUEADO')) return '🚫 Você está temporariamente bloqueado(a) pelo leiloeiro.';
     if (msg.includes('SOCIO_BLOQUEADO')) return '🚫 O sócio selecionado está bloqueado pelo leiloeiro.';
+    if (msg.includes('PEDIDO_NAO_ENCONTRADO')) return 'Este pedido de entrada já foi atendido ou cancelado.';
     if (msg.includes('VALOR_INVALIDO')) return 'Informe um valor de lance válido.';
     if (msg.includes('LANCE_SUPERADO:')) {
       const cur = msg.split('LANCE_SUPERADO:')[1].trim().split(/\s/)[0];
@@ -90,26 +91,138 @@
     if (includePlayerId) clearKey(STORAGE_PLAYER_ID_KEY);
   }
 
+  const IDB_NAME = 'leilao_familia_baia_idb';
+  const IDB_STORE = 'kv';
+
+  function getCookie(name) {
+    try {
+      const m = document.cookie.match(new RegExp('(?:^|;\\s*)' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '=([^;]*)'));
+      return m ? decodeURIComponent(m[1]) : null;
+    } catch { return null; }
+  }
+
+  function setCookie(name, val) {
+    try {
+      document.cookie = `${name}=${encodeURIComponent(String(val))}; max-age=2592000; path=/; SameSite=Lax`;
+    } catch { /* ignore */ }
+  }
+
+  function openIdb() {
+    return new Promise((resolve) => {
+      try {
+        if (!window.indexedDB) { resolve(null); return; }
+        const req = window.indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = () => {
+          try {
+            if (!req.result.objectStoreNames.contains(IDB_STORE)) {
+              req.result.createObjectStore(IDB_STORE);
+            }
+          } catch { /* ignore */ }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => resolve(null);
+        setTimeout(() => resolve(null), 500);
+      } catch { resolve(null); }
+    });
+  }
+
+  async function idbGet(key) {
+    try {
+      const db = await openIdb();
+      if (!db) return null;
+      return await new Promise((resolve) => {
+        try {
+          const tx = db.transaction(IDB_STORE, 'readonly');
+          const r = tx.objectStore(IDB_STORE).get(key);
+          r.onsuccess = () => resolve(r.result || null);
+          r.onerror = () => resolve(null);
+        } catch { resolve(null); }
+      });
+    } catch { return null; }
+  }
+
+  async function idbSet(key, val) {
+    try {
+      const db = await openIdb();
+      if (!db) return;
+      await new Promise((resolve) => {
+        try {
+          const tx = db.transaction(IDB_STORE, 'readwrite');
+          tx.objectStore(IDB_STORE).put(String(val), key);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        } catch { resolve(); }
+      });
+    } catch { /* ignore */ }
+  }
+
+  async function readMultiKey(key) {
+    try {
+      const ls = localStorage.getItem(key);
+      if (ls) return ls;
+    } catch { /* ignore */ }
+    const ck = getCookie(key);
+    if (ck) return ck;
+    return await idbGet(key);
+  }
+
+  async function writeMultiKey(key, val) {
+    if (!val) return;
+    const s = String(val);
+    try { localStorage.setItem(key, s); } catch { /* ignore */ }
+    setCookie(key, s);
+    await idbSet(key, s);
+  }
+
+  function makeRandomPlayerId() {
+    if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+      return 'p_' + window.crypto.randomUUID();
+    }
+    return 'p_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
+  }
+
   function getOrCreatePlayerId() {
     try {
-      let id = localStorage.getItem(STORAGE_PLAYER_ID_KEY);
+      let id = localStorage.getItem(STORAGE_PLAYER_ID_KEY) || getCookie(STORAGE_PLAYER_ID_KEY);
       if (!id) {
-        if (window.crypto && typeof window.crypto.randomUUID === 'function') {
-          id = 'p_' + window.crypto.randomUUID();
-        } else {
-          id = 'p_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
-        }
-        localStorage.setItem(STORAGE_PLAYER_ID_KEY, id);
+        id = makeRandomPlayerId();
       }
+      localStorage.setItem(STORAGE_PLAYER_ID_KEY, id);
+      setCookie(STORAGE_PLAYER_ID_KEY, id);
       return id;
     } catch {
-      return 'p_' + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
+      return makeRandomPlayerId();
     }
   }
 
   function setPlayerId(id) {
     if (!id) return;
-    try { localStorage.setItem(STORAGE_PLAYER_ID_KEY, String(id)); } catch { /* ignore */ }
+    const s = String(id);
+    try { localStorage.setItem(STORAGE_PLAYER_ID_KEY, s); } catch { /* ignore */ }
+    setCookie(STORAGE_PLAYER_ID_KEY, s);
+    idbSet(STORAGE_PLAYER_ID_KEY, s);
+  }
+
+  async function resolveDevicePlayerId() {
+    let id = await readMultiKey(STORAGE_PLAYER_ID_KEY);
+    if (!id) id = makeRandomPlayerId();
+    await writeMultiKey(STORAGE_PLAYER_ID_KEY, id);
+    return id;
+  }
+
+  async function resolveRoomBoundPlayerId(roomCode) {
+    const code = String(roomCode || '').trim();
+    if (!/^\d{4}$/.test(code)) return null;
+    return await readMultiKey(`leilao_2027_room_pid_${code}`);
+  }
+
+  async function persistDeviceIdentity(roomCode, playerId) {
+    if (!playerId) return;
+    await writeMultiKey(STORAGE_PLAYER_ID_KEY, playerId);
+    const code = String(roomCode || '').trim();
+    if (/^\d{4}$/.test(code)) {
+      await writeMultiKey(`leilao_2027_room_pid_${code}`, playerId);
+    }
   }
 
   function createSupabaseClient() {
@@ -138,6 +251,7 @@
     const recentBids = parseJsonVal(row.recent_bids, []);
     const lots = parseJsonVal(row.lots, []);
     const players = parseJsonVal(row.players, {});
+    const pendingObj = parseJsonVal(row.pending_join_requests, {});
     return {
       roomCode: String(row.room_code || ''),
       updatedAt: String(row.updated_at || ''),
@@ -160,7 +274,9 @@
       startCountdownSeconds: Number(row.start_countdown_seconds ?? 30),
       startCountdownEndAt: row.start_countdown_end_at != null && row.start_countdown_end_at !== '' ? Number(row.start_countdown_end_at) : null,
       lots: Array.isArray(lots) ? lots : [],
-      players: players && typeof players === 'object' && !Array.isArray(players) ? players : {}
+      players: players && typeof players === 'object' && !Array.isArray(players) ? players : {},
+      entriesLocked: parseBoolVal(row.entries_locked),
+      pendingJoinRequests: pendingObj && typeof pendingObj === 'object' && !Array.isArray(pendingObj) ? pendingObj : {}
     };
   }
 
@@ -179,6 +295,11 @@
       const p = r.players[k] || {};
       return `${k}:${p.name}:${p.avatar}:${p.balance}:${p.wins}:${p.blocked ? 1 : 0}`;
     }).join('~');
+    const reqKeys = Object.keys(r.pendingJoinRequests || {}).sort();
+    const pendingPart = reqKeys.map(k => {
+      const q = r.pendingJoinRequests[k] || {};
+      return `${k}:${q.name}:${q.avatar}:${q.requestedAt || ''}`;
+    }).join('~');
     return [
       r.roomCode,
       r.startingBalance,
@@ -196,9 +317,11 @@
       r.auctionStarted ? 1 : 0,
       r.startCountdownSeconds ?? 30,
       r.startCountdownEndAt ?? '',
+      r.entriesLocked ? 1 : 0,
       bidsPart,
       lotsPart,
-      playersPart
+      playersPart,
+      pendingPart
     ].join('|');
   }
 
@@ -592,6 +715,9 @@
     clearAllLocalSessions,
     getOrCreatePlayerId,
     setPlayerId,
+    resolveDevicePlayerId,
+    resolveRoomBoundPlayerId,
+    persistDeviceIdentity,
     createSupabaseClient,
     mapRoomRow,
     getRoomSignature,

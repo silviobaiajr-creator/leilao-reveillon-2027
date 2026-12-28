@@ -28,8 +28,14 @@ create table if not exists public.leilao_rooms (
   start_countdown_end_at bigint,
   recent_bids jsonb not null default '[]'::jsonb,
   lots jsonb not null default '[]'::jsonb,
-  players jsonb not null default '{}'::jsonb
+  players jsonb not null default '{}'::jsonb,
+  entries_locked boolean not null default false,
+  pending_join_requests jsonb not null default '{}'::jsonb
 );
+
+alter table public.leilao_rooms
+  add column if not exists entries_locked boolean not null default false,
+  add column if not exists pending_join_requests jsonb not null default '{}'::jsonb;
 
 create table if not exists public.leilao_room_secrets (
   room_code text primary key references public.leilao_rooms(room_code) on delete cascade,
@@ -172,11 +178,11 @@ begin
         room_code, starting_balance, current_lot_index, bidding_open, current_bid,
         timer_duration, timer_end_at, timer_paused_remaining, anti_sniping,
         auction_started, start_countdown_seconds, start_countdown_end_at,
-        recent_bids, lots, players
+        recent_bids, lots, players, entries_locked, pending_join_requests
       ) values (
         v_code, 100, 0, true, 0, 30, null, 30000, true,
         false, 30, null,
-        '[]'::jsonb, public.leilao_mask_lots(v_lots), '{}'::jsonb
+        '[]'::jsonb, public.leilao_mask_lots(v_lots), '{}'::jsonb, false, '{}'::jsonb
       )
       returning * into v_room;
 
@@ -301,11 +307,17 @@ declare
   v_avatar text := left(btrim(coalesce(p_avatar, '🥂')), 8);
   v_room public.leilao_rooms;
   v_players jsonb;
+  v_pending jsonb;
   v_existing jsonb;
   v_match_id text;
   v_match_player jsonb;
   v_final_pid text;
   v_reconnected boolean := false;
+  v_device_locked boolean := false;
+  v_pending_approval boolean := false;
+  v_clean_pending jsonb := '{}'::jsonb;
+  v_pk text;
+  v_pv jsonb;
   v_now bigint := (extract(epoch from clock_timestamp()) * 1000)::bigint;
 begin
   if v_pid = '' or length(v_pid) > 80 then
@@ -328,6 +340,7 @@ begin
   end if;
 
   v_players := coalesce(v_room.players, '{}'::jsonb);
+  v_pending := coalesce(v_room.pending_join_requests, '{}'::jsonb);
 
   select key, value
   into v_match_id, v_match_player
@@ -336,21 +349,66 @@ begin
   limit 1;
 
   if v_players ? v_pid then
-    if v_match_id is not null and v_match_id <> v_pid then
-      raise exception 'NOME_JA_EXISTE';
-    end if;
+    -- Aparelho já vinculado a um participante nesta sala: nunca permite criar outro ou trocar de nome
     v_existing := v_players -> v_pid;
-    v_existing := v_existing || jsonb_build_object('name', v_name, 'avatar', v_avatar);
-    v_players := jsonb_set(v_players, array[v_pid], v_existing, true);
-    v_final_pid := v_pid;
-    v_reconnected := false;
+    if public.leilao_normalize_name(v_existing->>'name') <> v_norm_name then
+      v_final_pid := v_pid;
+      v_reconnected := true;
+      v_device_locked := true;
+      v_pending_approval := false;
+    else
+      v_existing := v_existing || jsonb_build_object('avatar', v_avatar);
+      v_players := jsonb_set(v_players, array[v_pid], v_existing, true);
+      v_final_pid := v_pid;
+      v_reconnected := false;
+      v_device_locked := false;
+      v_pending_approval := false;
+    end if;
+    v_pending := v_pending - v_pid;
   elsif v_match_id is not null then
-    -- Reconecta à conta existente preservando saldo real, vitórias e joinedAt
+    -- Participante existente reconectando (mesmo com sala trancada ou cache limpo): preserva saldo real e bloqueio
     v_existing := v_match_player || jsonb_build_object('avatar', v_avatar, 'type', 'phone');
     v_players := jsonb_set(v_players, array[v_match_id], v_existing, true);
+    v_pending := v_pending - v_pid;
     v_final_pid := v_match_id;
     v_reconnected := true;
+    v_device_locked := false;
+    v_pending_approval := false;
+  elsif coalesce(v_room.entries_locked, false) then
+    -- Sala trancada (Porteiro ativo): envia pedido para aprovação do leiloeiro em 1 clique
+    for v_pk, v_pv in select key, value from jsonb_each(v_pending)
+    loop
+      if public.leilao_normalize_name(v_pv->>'name') <> v_norm_name then
+        v_clean_pending := jsonb_set(v_clean_pending, array[v_pk], v_pv, true);
+      end if;
+    end loop;
+    v_pending := jsonb_set(
+      v_clean_pending,
+      array[v_pid],
+      jsonb_build_object(
+        'id', v_pid,
+        'name', v_name,
+        'avatar', v_avatar,
+        'requestedAt', v_now
+      ),
+      true
+    );
+    update public.leilao_rooms
+    set pending_join_requests = v_pending,
+        updated_at = now()
+    where room_code = v_code
+    returning * into v_room;
+
+    return jsonb_build_object(
+      'room', to_jsonb(v_room),
+      'player_id', v_pid,
+      'reconnected', false,
+      'device_locked', false,
+      'pending_approval', true,
+      'server_now_ms', v_now
+    );
   else
+    -- Sala aberta: novo participante entra direto
     v_players := jsonb_set(
       v_players,
       array[v_pid],
@@ -360,17 +418,22 @@ begin
         'avatar', v_avatar,
         'balance', v_room.starting_balance,
         'wins', 0,
+        'blocked', false,
         'type', 'phone',
         'joinedAt', v_now
       ),
       true
     );
+    v_pending := v_pending - v_pid;
     v_final_pid := v_pid;
     v_reconnected := false;
+    v_device_locked := false;
+    v_pending_approval := false;
   end if;
 
   update public.leilao_rooms
   set players = v_players,
+      pending_join_requests = v_pending,
       updated_at = now()
   where room_code = v_code
   returning * into v_room;
@@ -379,6 +442,8 @@ begin
     'room', to_jsonb(v_room),
     'player_id', v_final_pid,
     'reconnected', v_reconnected,
+    'device_locked', v_device_locked,
+    'pending_approval', v_pending_approval,
     'server_now_ms', v_now
   );
 end;
@@ -590,6 +655,9 @@ declare
   v_winner_full text;
   v_new_revealed boolean;
   v_new_blocked boolean;
+  v_new_locked boolean;
+  v_pending jsonb;
+  v_req jsonb;
   v_seconds integer;
   v_auto_start boolean;
   v_rem bigint;
@@ -625,6 +693,7 @@ begin
   v_secret_lots := coalesce(v_secret.secret_lots, '[]'::jsonb);
   v_lots := coalesce(v_room.lots, '[]'::jsonb);
   v_players := coalesce(v_room.players, '{}'::jsonb);
+  v_pending := coalesce(v_room.pending_join_requests, '{}'::jsonb);
   v_idx := v_room.current_lot_index;
   v_len := jsonb_array_length(v_lots);
 
@@ -661,6 +730,7 @@ begin
       set auction_started = true,
           start_countdown_seconds = 0,
           start_countdown_end_at = null,
+          entries_locked = case when v_room.current_lot_index = 0 then true else entries_locked end,
           updated_at = now()
       where room_code = v_code
       returning * into v_room;
@@ -669,6 +739,7 @@ begin
       set auction_started = false,
           start_countdown_seconds = v_seconds,
           start_countdown_end_at = v_now + (v_seconds * 1000)::bigint,
+          entries_locked = case when v_room.current_lot_index = 0 then true else entries_locked end,
           updated_at = now()
       where room_code = v_code
       returning * into v_room;
@@ -686,6 +757,70 @@ begin
     update public.leilao_rooms
     set auction_started = true,
         start_countdown_end_at = null,
+        entries_locked = case when v_room.current_lot_index = 0 then true else entries_locked end,
+        updated_at = now()
+    where room_code = v_code
+    returning * into v_room;
+
+  elsif p_action = 'toggle_entries_lock' then
+    if p_payload ? 'locked' then
+      v_new_locked := coalesce((p_payload->>'locked')::boolean, false);
+    else
+      v_new_locked := not coalesce(v_room.entries_locked, false);
+    end if;
+    update public.leilao_rooms
+    set entries_locked = v_new_locked,
+        updated_at = now()
+    where room_code = v_code
+    returning * into v_room;
+
+  elsif p_action = 'approve_join_request' then
+    v_pid := btrim(coalesce(p_payload->>'playerId', ''));
+    v_req := v_pending -> v_pid;
+    if v_req is null then
+      raise exception 'PEDIDO_NAO_ENCONTRADO';
+    end if;
+    v_name := left(regexp_replace(btrim(coalesce(v_req->>'name', '')), '\s+', ' ', 'g'), 24);
+    if public.leilao_normalize_name(v_name) = '' then
+      update public.leilao_rooms set pending_join_requests = v_pending - v_pid, updated_at = now() where room_code = v_code returning * into v_room;
+      raise exception 'NOME_OBRIGATORIO';
+    end if;
+    if exists (
+      select 1
+      from jsonb_each(v_players)
+      where public.leilao_normalize_name(value->>'name') = public.leilao_normalize_name(v_name)
+    ) then
+      update public.leilao_rooms set pending_join_requests = v_pending - v_pid, updated_at = now() where room_code = v_code returning * into v_room;
+      raise exception 'NOME_JA_EXISTE';
+    end if;
+
+    v_players := jsonb_set(
+      v_players,
+      array[v_pid],
+      jsonb_build_object(
+        'id', v_pid,
+        'name', v_name,
+        'avatar', coalesce(nullif(btrim(coalesce(v_req->>'avatar', '')), ''), '🥂'),
+        'balance', v_room.starting_balance,
+        'wins', 0,
+        'blocked', false,
+        'type', 'phone',
+        'joinedAt', v_now
+      ),
+      true
+    );
+
+    update public.leilao_rooms
+    set players = v_players,
+        pending_join_requests = v_pending - v_pid,
+        updated_at = now()
+    where room_code = v_code
+    returning * into v_room;
+
+  elsif p_action = 'reject_join_request' then
+    v_pid := btrim(coalesce(p_payload->>'playerId', ''));
+    update public.leilao_rooms
+    set pending_join_requests = v_pending - v_pid,
         updated_at = now()
     where room_code = v_code
     returning * into v_room;
@@ -1114,6 +1249,8 @@ begin
         current_lot_index = 0,
         auction_started = false,
         start_countdown_end_at = null,
+        entries_locked = false,
+        pending_join_requests = '{}'::jsonb,
         bidding_open = true,
         current_bid = 0,
         leader_id = null,

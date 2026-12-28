@@ -73,6 +73,11 @@
         <input id="host-create-pin" type="text" maxlength="4" inputmode="numeric" placeholder="Ex: 1234 (ou deixe vazio para gerar)" class="input-dark" style="font-family:var(--font-mono); text-align:center; letter-spacing:0.18em;" />
       </div>
 
+      <label style="display:flex; align-items:center; gap:9px; padding:9px 12px; border-radius:11px; background:rgba(245,158,11,0.12); border:1px solid rgba(251,191,36,0.45); cursor:pointer; font-size:0.8rem; font-weight:800; color:#FEF08A;">
+        <input id="setup-require-approval" type="checkbox" checked style="width:18px; height:18px; accent-color:#F5C542; flex-shrink:0;" />
+        <span>🔒 Exigir minha aprovação para cada participante entrar (Porteiro)</span>
+      </label>
+
       <button id="btn-open-pre-lots" type="button" class="btn-secondary-dark" style="width:100%; padding:10px 14px;">
         🎁 Personalizar Lotes antes de começar (<span id="setup-lots-count">10</span>)
       </button>
@@ -136,7 +141,7 @@
         <button id="btn-add-manual-player" type="button" class="btn-top gold" title="Adicionar participante sem celular">
           <span>+</span><span class="hide-sm">Placa</span>
         </button>
-        <button id="btn-toggle-entries-lock" type="button" class="btn-top lock-open" title="Trancar/Destrancar entrada de novos participantes">🔓<span class="hide-sm">Aberto</span></button>
+        <button id="btn-toggle-entries-lock" type="button" class="btn-top lock-closed" title="Sala trancada para novos aparelhos (clique para reabrir)">🔒<span class="hide-sm">Trancado</span></button>
         <button id="btn-open-config" type="button" class="btn-top" title="Configurações">⚙️<span class="hide-sm">Config</span></button>
         <button id="btn-open-print" type="button" class="btn-top" title="Imprimir Notas e Placas A4">🖨️<span class="hide-sm">Imprimir</span></button>
         <button id="btn-host-exit" type="button" class="btn-top" title="Sair para tela inicial">Sair</button>
@@ -514,7 +519,7 @@
             <div>
               <button id="btn-cfg-toggle-entries-lock" type="button" class="btn-secondary-dark">🔒 Trancar Novas Entradas</button>
             </div>
-            <span style="font-size:0.72rem; color:var(--text-muted);">Quando trancada, quem já estava dentro reconecta normalmente, e qualquer aparelho novo precisa da sua aprovação em 1 clique. Tranca automaticamente ao iniciar o Lote 1.</span>
+            <span style="font-size:0.72rem; color:var(--text-muted);">Por padrão, novas salas já nascem trancadas exigindo sua aprovação em 1 clique desde o primeiro participante. Quem já foi aprovado reconecta normalmente, e você pode reabrir entradas livres a qualquer hora.</span>
           </div>
           <div class="cfg-row" style="border-color:rgba(244,63,94,0.4); background:rgba(136,19,55,0.2);">
             <strong style="color:#FDA4AF; font-size:0.88rem;">Resetar Leilão</strong>
@@ -957,6 +962,7 @@
         S.showToast('Informe uma contagem de início entre 0 e 600 segundos.', 'warn');
         return;
       }
+      const requireApproval = document.getElementById('setup-require-approval')?.checked !== false;
       initialBalance = bal;
       initialTimerSeconds = sec;
       initialStartSeconds = startSec;
@@ -1017,6 +1023,20 @@
           if (startRes.data?.room) {
             syncServerClock(startRes.data.server_now_ms);
             data.room = startRes.data.room;
+          }
+        }
+
+        if (!requireApproval) {
+          const lockRes = await sb.rpc('leilao_host_action', {
+            p_room_code: currentRoomCode,
+            p_host_pin: currentHostPin,
+            p_action: 'toggle_entries_lock',
+            p_payload: { locked: false }
+          });
+          if (lockRes.error) throw lockRes.error;
+          if (lockRes.data?.room) {
+            syncServerClock(lockRes.data.server_now_ms);
+            data.room = lockRes.data.room;
           }
         }
 

@@ -34,7 +34,7 @@ Aplicação web multiplayer em tempo real com **3 URLs independentes** (uma para
 - Dentro de uma sala, em **⚙️ Config → 🔧 Saldo & Reset**, você também pode usar **Resetar Leilão** (reinicia só a sala atual), **Limpar outras salas antigas** ou **Encerrar e Apagar Esta Sala**.
 
 ## Segurança, 1 participante por aparelho e isolamento
-- **1 participante por aparelho + Porteiro da Sala:** o aparelho fica vinculado à conta (via `localStorage`, Cookie e `IndexedDB`). Ao iniciar o Lote 1 (ou clicando em **🔓 Aberto / 🔒 Trancado** na barra superior), a sala tranca novas entradas: quem já estava dentro reconecta normalmente pelo próprio nome mantendo saldo real e bloqueios, e qualquer aparelho novo precisa da aprovação do leiloeiro em 1 clique (**✅ Aprovar / ❌ Recusar**).
+- **1 participante por aparelho + Porteiro da Sala:** o aparelho fica vinculado à conta (via `localStorage`, Cookie e `IndexedDB`). Por padrão, toda nova sala já inicia com o **Porteiro ativo** (`🔒 Trancado`), exigindo aprovação em 1 clique (**✅ Aprovar / ❌ Recusar**) desde o primeiro participante *(você pode desmarcar na criação ou alternar em **🔓 Aberto / 🔒 Trancado** na barra superior a qualquer hora)*. Quem já foi aprovado reconecta normalmente pelo próprio nome mantendo saldo real e bloqueios.
 - **Bloquear / Desbloquear participante:** em **⚙️ Config → Participantes**, o leiloeiro pode travar e destravar lances/consórcios de qualquer participante a qualquer momento.
 - Projeto **Supabase dedicado e exclusivo** (`Leilao-Familia-Baia`), 100% independente do AutoGestorWeb.
 - Itens secretos ficam em `leilao_room_secrets` (RLS ativado, sem acesso via API pública). Ações administrativas exigem o **PIN do leiloeiro**.

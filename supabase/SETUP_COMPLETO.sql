@@ -29,13 +29,16 @@ create table if not exists public.leilao_rooms (
   recent_bids jsonb not null default '[]'::jsonb,
   lots jsonb not null default '[]'::jsonb,
   players jsonb not null default '{}'::jsonb,
-  entries_locked boolean not null default false,
+  entries_locked boolean not null default true,
   pending_join_requests jsonb not null default '{}'::jsonb
 );
 
 alter table public.leilao_rooms
-  add column if not exists entries_locked boolean not null default false,
+  add column if not exists entries_locked boolean not null default true,
   add column if not exists pending_join_requests jsonb not null default '{}'::jsonb;
+
+alter table public.leilao_rooms
+  alter column entries_locked set default true;
 
 create table if not exists public.leilao_room_secrets (
   room_code text primary key references public.leilao_rooms(room_code) on delete cascade,
@@ -182,7 +185,7 @@ begin
       ) values (
         v_code, 100, 0, true, 0, 30, null, 30000, true,
         false, 30, null,
-        '[]'::jsonb, public.leilao_mask_lots(v_lots), '{}'::jsonb, false, '{}'::jsonb
+        '[]'::jsonb, public.leilao_mask_lots(v_lots), '{}'::jsonb, true, '{}'::jsonb
       )
       returning * into v_room;
 
@@ -1249,7 +1252,7 @@ begin
         current_lot_index = 0,
         auction_started = false,
         start_countdown_end_at = null,
-        entries_locked = false,
+        entries_locked = true,
         pending_join_requests = '{}'::jsonb,
         bidding_open = true,
         current_bid = 0,

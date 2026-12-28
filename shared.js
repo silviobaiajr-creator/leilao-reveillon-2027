@@ -30,7 +30,9 @@
   }
 
   function formatBRL(v) {
-    return 'B$ ' + Number(v || 0).toLocaleString('pt-BR');
+    const num = Number(v || 0);
+    const unit = Math.abs(num) === 1 ? 'Baia' : 'Baias';
+    return `B$ ${num.toLocaleString('pt-BR')} ${unit}`;
   }
 
   function formatRpcError(err) {

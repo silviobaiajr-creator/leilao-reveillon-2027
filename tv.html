@@ -247,8 +247,10 @@
       function formatBRL(v) {
         var n = Math.floor(Number(v) || 0);
         var sign = n < 0 ? '-' : '';
-        var absStr = String(Math.abs(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-        return sign + 'B$ ' + absStr;
+        var absN = Math.abs(n);
+        var absStr = String(absN).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+        var unit = absN === 1 ? 'Baia' : 'Baias';
+        return sign + 'B$ ' + absStr + ' ' + unit;
       }
 
       function pad2(n) {

@@ -27,10 +27,10 @@
       <div>
         <span class="field-label">💰 Saldo inicial de cada participante (Baias)</span>
         <div class="bal-selector" id="setup-bal-selector">
-          <button type="button" class="bal-pill selected" data-bal="100">B$ 100</button>
-          <button type="button" class="bal-pill" data-bal="200">B$ 200</button>
-          <button type="button" class="bal-pill" data-bal="500">B$ 500</button>
-          <button type="button" class="bal-pill" data-bal="1000">B$ 1.000</button>
+          <button type="button" class="bal-pill selected" data-bal="100">B$ 100 Baias</button>
+          <button type="button" class="bal-pill" data-bal="200">B$ 200 Baias</button>
+          <button type="button" class="bal-pill" data-bal="500">B$ 500 Baias</button>
+          <button type="button" class="bal-pill" data-bal="1000">B$ 1.000 Baias</button>
         </div>
         <div class="inline-input-group" style="margin-top:6px;">
           <span class="inline-affix">B$</span>
@@ -357,8 +357,8 @@
       </div>
       <div class="modal-body">
         <div style="display:flex; justify-content:space-between; font-size:0.82rem; background:rgba(4,7,17,0.7); padding:9px 12px; border-radius:10px;">
-          <span>Saldo: <strong id="bid-modal-bal" style="color:#34D399; font-family:var(--font-mono);">B$ 100</strong></span>
-          <span>Lance atual: <strong id="bid-modal-cur" style="color:var(--gold-light); font-family:var(--font-mono);">B$ 0</strong></span>
+          <span>Saldo: <strong id="bid-modal-bal" style="color:#34D399; font-family:var(--font-mono);">B$ 100 Baias</strong></span>
+          <span>Lance atual: <strong id="bid-modal-cur" style="color:var(--gold-light); font-family:var(--font-mono);">B$ 0 Baias</strong></span>
         </div>
 
         <div style="display:flex; align-items:center; gap:8px; background:#040711; border:2px solid var(--gold); border-radius:12px; padding:6px 14px;">
@@ -367,16 +367,16 @@
         </div>
 
         <div class="quick-grid-6">
-          <button type="button" class="btn-quick" data-add="1">+ B$ 1</button>
-          <button type="button" class="btn-quick" data-add="2">+ B$ 2</button>
-          <button type="button" class="btn-quick" data-add="5">+ B$ 5</button>
-          <button type="button" class="btn-quick" data-add="10">+ B$ 10</button>
-          <button type="button" class="btn-quick" data-add="15">+ B$ 15</button>
-          <button type="button" class="btn-quick" data-add="20">+ B$ 20</button>
+          <button type="button" class="btn-quick" data-add="1">+ B$ 1 Baia</button>
+          <button type="button" class="btn-quick" data-add="2">+ B$ 2 Baias</button>
+          <button type="button" class="btn-quick" data-add="5">+ B$ 5 Baias</button>
+          <button type="button" class="btn-quick" data-add="10">+ B$ 10 Baias</button>
+          <button type="button" class="btn-quick" data-add="15">+ B$ 15 Baias</button>
+          <button type="button" class="btn-quick" data-add="20">+ B$ 20 Baias</button>
         </div>
 
         <div class="quick-grid-3">
-          <button type="button" class="btn-quick" data-add="50">+ B$ 50</button>
+          <button type="button" class="btn-quick" data-add="50">+ B$ 50 Baias</button>
           <button type="button" id="btn-bid-allin" class="btn-quick allin">Tudo (All-in)</button>
           <button type="button" id="btn-bid-reset" class="btn-quick" style="background:rgba(255,255,255,0.08); border-color:var(--border-subtle); color:#cbd5e1;">Igualar</button>
         </div>
@@ -493,10 +493,10 @@
           <div class="cfg-row">
             <label style="font-size:0.8rem; font-weight:800; color:var(--gold-light);">Saldo Inicial Padrão (Baias — B$)</label>
             <div style="display:flex; gap:6px; flex-wrap:wrap;">
-              <button type="button" class="btn-secondary-dark cfg-bal-btn" data-bal="100">B$ 100</button>
-              <button type="button" class="btn-secondary-dark cfg-bal-btn" data-bal="200">B$ 200</button>
-              <button type="button" class="btn-secondary-dark cfg-bal-btn" data-bal="500">B$ 500</button>
-              <button type="button" class="btn-secondary-dark cfg-bal-btn" data-bal="1000">B$ 1.000</button>
+              <button type="button" class="btn-secondary-dark cfg-bal-btn" data-bal="100">B$ 100 Baias</button>
+              <button type="button" class="btn-secondary-dark cfg-bal-btn" data-bal="200">B$ 200 Baias</button>
+              <button type="button" class="btn-secondary-dark cfg-bal-btn" data-bal="500">B$ 500 Baias</button>
+              <button type="button" class="btn-secondary-dark cfg-bal-btn" data-bal="1000">B$ 1.000 Baias</button>
             </div>
             <div class="field-row" style="margin-top:2px;">
               <div class="inline-input-group" style="flex:1;">
@@ -603,8 +603,8 @@
             <option value="paddles">Apenas Placas</option>
           </select>
           <select id="print-bill-kit" class="input-dark" style="width:auto; padding:5px 8px; font-size:0.76rem;">
-            <option value="small">Kit Pequeno (B$ 1 a B$ 50)</option>
-            <option value="high">Kit Alto (B$ 50 a B$ 500)</option>
+            <option value="small">Kit Pequeno (B$ 1 Baia a B$ 50 Baias)</option>
+            <option value="high">Kit Alto (B$ 50 Baias a B$ 500 Baias)</option>
           </select>
           <select id="print-paddle-size" class="input-dark" style="width:auto; padding:5px 8px; font-size:0.76rem;">
             <option value="4">Placas: 4 por folha</option>
@@ -786,7 +786,7 @@
     async function applyStartingBalance(rawVal) {
       const bal = clampBalance(rawVal);
       if (bal === null) {
-        S.showToast('Informe um saldo inicial válido (mínimo B$ 1).', 'warn');
+        S.showToast('Informe um saldo inicial válido (mínimo B$ 1 Baia).', 'warn');
         return false;
       }
       const res = await hostAction('set_starting_balance', { balance: bal });
@@ -1009,7 +1009,7 @@
       }
       const bal = clampBalance(document.getElementById('setup-custom-balance').value);
       if (bal === null) {
-        S.showToast('Informe um saldo inicial válido (mínimo B$ 1).', 'warn');
+        S.showToast('Informe um saldo inicial válido (mínimo B$ 1 Baia).', 'warn');
         return;
       }
       const sec = clampTimerSeconds(document.getElementById('setup-custom-timer').value);
@@ -1664,7 +1664,7 @@
           d.style.color = b.c;
           d.innerHTML = `
             <div style="display:flex; justify-content:space-between; font-size:0.68rem; font-weight:800;"><span>FAMÍLIA BAIA • 2027</span><span>BANCO DOS BAIA</span></div>
-            <div style="font-family:var(--font-serif); font-size:2rem; font-weight:900; text-align:center;">B$ ${b.val}</div>
+            <div style="font-family:var(--font-serif); font-size:1.65rem; font-weight:900; text-align:center;">B$ ${b.val} ${b.val === 1 ? 'Baia' : 'Baias'}</div>
             <div style="display:flex; justify-content:space-between; font-size:0.68rem; font-weight:800;"><span>LEILÃO DA FAMÍLIA BAIA</span><span>🥂 ${b.val === 1 ? '1 BAIA' : b.val + ' BAIAS'}</span></div>
           `;
           bGrid.appendChild(d);

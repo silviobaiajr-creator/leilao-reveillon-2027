@@ -41,6 +41,7 @@
     if (msg.includes('CONFIRMACAO_INVALIDA')) return 'Digite ZERAR para confirmar a limpeza total.';
     if (msg.includes('NOME_OBRIGATORIO')) return 'Digite um nome para continuar.';
     if (msg.includes('LOTE_ENCERRADO')) return 'Este lote já foi encerrado!';
+    if (msg.includes('LEILAO_NAO_INICIADO')) return '⏳ Aguarde o leiloeiro iniciar o leilão!';
     if (msg.includes('TEMPO_ESGOTADO')) return '⏱️ Tempo esgotado! Os lances estão travados aguardando o leiloeiro.';
     if (msg.includes('LOTE_JA_VENDIDO')) return 'Este lote já foi vendido.';
     if (msg.includes('SEM_LANCES')) return 'Nenhum lance registrado ainda.';
@@ -147,6 +148,9 @@
       timerEndAt: row.timer_end_at != null && row.timer_end_at !== '' ? Number(row.timer_end_at) : null,
       timerPausedRemaining: row.timer_paused_remaining != null && row.timer_paused_remaining !== '' ? Number(row.timer_paused_remaining) : null,
       antiSniping: parseBoolVal(row.anti_sniping),
+      auctionStarted: row.auction_started === undefined || row.auction_started === null ? true : parseBoolVal(row.auction_started),
+      startCountdownSeconds: Number(row.start_countdown_seconds ?? 30),
+      startCountdownEndAt: row.start_countdown_end_at != null && row.start_countdown_end_at !== '' ? Number(row.start_countdown_end_at) : null,
       lots: Array.isArray(lots) ? lots : [],
       players: players && typeof players === 'object' && !Array.isArray(players) ? players : {}
     };
@@ -181,6 +185,9 @@
       r.timerEndAt ?? '',
       r.timerPausedRemaining ?? '',
       r.antiSniping ? 1 : 0,
+      r.auctionStarted ? 1 : 0,
+      r.startCountdownSeconds ?? 30,
+      r.startCountdownEndAt ?? '',
       bidsPart,
       lotsPart,
       playersPart
@@ -255,6 +262,20 @@
       });
       if (p && typeof p.catch === 'function') p.catch(() => {});
     } catch { /* ignore */ }
+  }
+
+  function isAuctionLive(roomData, serverOffsetMs = 0) {
+    if (!roomData) return false;
+    if (roomData.auctionStarted) return true;
+    if (roomData.startCountdownEndAt != null) {
+      return (Date.now() + serverOffsetMs) >= roomData.startCountdownEndAt;
+    }
+    return false;
+  }
+
+  function getStartCountdownMs(roomData, serverOffsetMs = 0) {
+    if (!roomData || roomData.auctionStarted || roomData.startCountdownEndAt == null) return 0;
+    return Math.max(0, roomData.startCountdownEndAt - (Date.now() + serverOffsetMs));
   }
 
   function isTimerExpired(roomData, serverOffsetMs = 0) {
@@ -568,6 +589,8 @@
     shouldApplySnapshot,
     subscribeRoomSync,
     broadcastRoomSync,
+    isAuctionLive,
+    getStartCountdownMs,
     isTimerExpired,
     getRemainingMs,
     formatTimer,

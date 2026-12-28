@@ -92,8 +92,15 @@
       <span id="player-my-wins">🏆 0</span>
     </div>
 
+    <div id="player-prestart-card" class="hidden">
+      <div id="player-prestart-kicker" style="font-size:0.72rem; font-weight:900; letter-spacing:0.14em; text-transform:uppercase; color:#67E8F9;">⏳ Sala Aberta • Aguardando Início</div>
+      <div id="player-prestart-clock" class="hidden">00:30</div>
+      <div id="player-prestart-msg" style="font-size:0.84rem; color:#E2E8F0; margin-top:4px;">Você já está dentro da sala! Aguarde o leiloeiro dar a largada.</div>
+      <div id="player-prestart-count" style="font-size:0.74rem; font-weight:800; color:var(--gold-light); margin-top:5px;">👥 1 participante conectado</div>
+    </div>
+
     <!-- Dica compacta (espaço normal) -->
-    <div class="player-lot-card">
+    <div id="player-lot-card" class="player-lot-card">
       <div class="pl-header">
         <span id="player-lot-num" style="font-weight:900; font-size:0.82rem; color:var(--gold-light);">Lote 1 de 10</span>
         <span id="player-timer">00:30</span>
@@ -139,6 +146,7 @@
     let selectedAvatar = '🥂';
     let timerUiInterval = null;
     let lastExpiredFlag = false;
+    let lastLiveFlag = null;
     let serverOffsetMs = 0;
 
     function showScreen(id) {
@@ -166,6 +174,7 @@
     function applyRoomSnapshot(nextData) {
       if (!S.shouldApplySnapshot(roomData, nextData)) return;
       roomData = nextData;
+      lastLiveFlag = S.isAuctionLive(roomData, serverOffsetMs);
       lastExpiredFlag = S.isTimerExpired(roomData, serverOffsetMs);
       renderPlayer();
     }
@@ -225,8 +234,33 @@
       if (timerUiInterval) clearInterval(timerUiInterval);
       let lastDisp = '';
       let lastUrgent = null;
+      let lastPreClock = '';
       timerUiInterval = setInterval(() => {
         if (!roomData) return;
+        const isLive = S.isAuctionLive(roomData, serverOffsetMs);
+        const counting = !isLive && roomData.startCountdownEndAt != null;
+
+        if (counting) {
+          const cdMs = S.getStartCountdownMs(roomData, serverOffsetMs);
+          const cdInfo = S.formatTimer(cdMs);
+          const cEl = document.getElementById('player-prestart-clock');
+          if (cEl && cdInfo.text !== lastPreClock) {
+            cEl.textContent = cdInfo.text;
+            lastPreClock = cdInfo.text;
+          }
+        }
+
+        if (lastLiveFlag === false && isLive) {
+          lastLiveFlag = true;
+          renderPlayer();
+          if (navigator.vibrate) navigator.vibrate([70, 40, 120]);
+          S.showToast('🚀 Leilão iniciado! Faça seu lance!', 'success');
+          return;
+        }
+        if (lastLiveFlag === null) lastLiveFlag = isLive;
+
+        if (!isLive) return;
+
         const ms = S.getRemainingMs(roomData, serverOffsetMs);
         const { text, sec } = S.formatTimer(ms);
         const expired = S.isTimerExpired(roomData, serverOffsetMs);
@@ -255,30 +289,62 @@
       const lot = roomData.lots[roomData.currentLotIndex] || roomData.lots[0];
       if (!lot) return;
 
+      const isLive = S.isAuctionLive(roomData, serverOffsetMs);
+      const counting = !isLive && roomData.startCountdownEndAt != null;
+      const pCount = Object.keys(roomData.players || {}).length;
       const curBid = roomData.currentBid || 0;
-      const expired = lot.status !== 'sold' && S.isTimerExpired(roomData, serverOffsetMs);
-      const isWinning = lot.status !== 'sold' && (roomData.leaderId === me.id || roomData.leaderCoId === me.id);
+      const expired = isLive && lot.status !== 'sold' && S.isTimerExpired(roomData, serverOffsetMs);
+      const isWinning = isLive && lot.status !== 'sold' && (roomData.leaderId === me.id || roomData.leaderCoId === me.id);
 
       document.getElementById('player-my-avatar').textContent = me.avatar;
       document.getElementById('player-my-name').textContent = me.name;
-      document.getElementById('player-room-badge').textContent = `SALA ${roomData.roomCode} • AO VIVO`;
+      document.getElementById('player-room-badge').textContent = !isLive
+        ? `SALA ${roomData.roomCode} • ${counting ? 'INICIANDO!' : 'AGUARDANDO'}`
+        : `SALA ${roomData.roomCode} • AO VIVO`;
       document.getElementById('player-my-balance').textContent = S.formatBRL(me.balance);
       document.getElementById('player-my-wins').textContent = `🏆 ${me.wins || 0}`;
 
-      document.getElementById('player-lot-num').textContent = `Lote ${roomData.currentLotIndex + 1} de ${roomData.lots.length}`;
-      document.getElementById('player-clue-text').textContent = `"${lot.clue}"`;
+      const preCard = document.getElementById('player-prestart-card');
+      const lotCard = document.getElementById('player-lot-card');
+      preCard.classList.toggle('hidden', isLive);
+      lotCard.classList.toggle('hidden', !isLive);
 
-      const revCard = document.getElementById('player-revealed-card');
-      if (lot.revealed) {
-        revCard.classList.remove('hidden');
-        document.getElementById('player-revealed-badge').textContent = lot.type === 'prank' ? '😂 PEGADINHA REVELADA!' : '🎁 PRÊMIO REVELADO!';
-        document.getElementById('player-revealed-item').textContent = lot.secretItem;
+      if (!isLive) {
+        preCard.classList.toggle('counting', counting);
+        document.getElementById('player-prestart-kicker').textContent = counting
+          ? '🚀 O LEILÃO VAI COMEÇAR EM:'
+          : '⏳ Sala Aberta • Aguardando Início';
+        const cEl = document.getElementById('player-prestart-clock');
+        cEl.classList.toggle('hidden', !counting);
+        if (counting) cEl.textContent = S.formatTimer(S.getStartCountdownMs(roomData, serverOffsetMs)).text;
+        document.getElementById('player-prestart-msg').textContent = counting
+          ? 'Fique atento! Assim que zerar, os botões liberam na hora!'
+          : 'Você já está dentro da sala! Aguarde o leiloeiro dar a largada.';
+        document.getElementById('player-prestart-count').textContent = `👥 ${pCount} participante${pCount === 1 ? '' : 's'} conectado${pCount === 1 ? '' : 's'}`;
       } else {
-        revCard.classList.add('hidden');
+        document.getElementById('player-lot-num').textContent = `Lote ${roomData.currentLotIndex + 1} de ${roomData.lots.length}`;
+        document.getElementById('player-clue-text').textContent = `"${lot.clue}"`;
+
+        const revCard = document.getElementById('player-revealed-card');
+        if (lot.revealed) {
+          revCard.classList.remove('hidden');
+          document.getElementById('player-revealed-badge').textContent = lot.type === 'prank' ? '😂 PEGADINHA REVELADA!' : '🎁 PRÊMIO REVELADO!';
+          document.getElementById('player-revealed-item').textContent = lot.secretItem;
+        } else {
+          revCard.classList.add('hidden');
+        }
       }
 
       const statusEl = document.getElementById('player-status-banner');
-      if (lot.status === 'sold') {
+      if (!isLive) {
+        if (counting) {
+          statusEl.className = 'losing';
+          statusEl.textContent = '🚀 Prepare o dedo! Os botões vão liberar no zero!';
+        } else {
+          statusEl.className = 'idle';
+          statusEl.textContent = '🔒 Aguardando o leiloeiro iniciar o leilão...';
+        }
+      } else if (lot.status === 'sold') {
         statusEl.className = 'sold';
         const iWon = roomData.leaderId === me.id || roomData.leaderCoId === me.id || String(lot.winnerName || '').includes(me.name);
         statusEl.textContent = iWon
@@ -300,7 +366,7 @@
         statusEl.textContent = 'Nenhum lance ainda — dê o primeiro!';
       }
 
-      const canBid = lot.status !== 'sold' && roomData.biddingOpen && !expired && !isWinning;
+      const canBid = isLive && lot.status !== 'sold' && roomData.biddingOpen && !expired && !isWinning;
       document.querySelectorAll('#player-quick-grid .p-bid-btn').forEach(btn => {
         const inc = Number(btn.dataset.inc);
         const target = curBid + inc;
@@ -396,6 +462,7 @@
       currentRoomCode = null;
       roomData = null;
       lastExpiredFlag = false;
+      lastLiveFlag = null;
       showScreen('screen-player-join');
     }
 

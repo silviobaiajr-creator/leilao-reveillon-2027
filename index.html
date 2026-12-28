@@ -54,6 +54,21 @@
       </div>
 
       <div>
+        <span class="field-label">🚀 Contagem regressiva para iniciar o leilão</span>
+        <div class="bal-selector" id="setup-start-selector">
+          <button type="button" class="bal-pill" data-sec="0">Sem (0s)</button>
+          <button type="button" class="bal-pill" data-sec="15">15s</button>
+          <button type="button" class="bal-pill selected" data-sec="30">30s</button>
+          <button type="button" class="bal-pill" data-sec="60">1 min</button>
+        </div>
+        <div class="inline-input-group" style="margin-top:6px;">
+          <input id="setup-custom-start" type="number" min="0" max="600" step="1" inputmode="numeric" value="30" placeholder="0 a 600 segundos" />
+          <span class="inline-affix">seg</span>
+          <span id="setup-start-preview" class="inline-affix" style="color:var(--text-muted); font-size:0.74rem;">(00:30)</span>
+        </div>
+      </div>
+
+      <div>
         <label for="host-create-pin" class="field-label">🔒 PIN secreto do leiloeiro (4 dígitos — opcional)</label>
         <input id="host-create-pin" type="text" maxlength="4" inputmode="numeric" placeholder="Ex: 1234 (ou deixe vazio para gerar)" class="input-dark" style="font-family:var(--font-mono); text-align:center; letter-spacing:0.18em;" />
       </div>
@@ -167,8 +182,43 @@
         </div>
       </section>
 
-      <!-- DIREITA: Maior Lance, Participantes & Botão VENDIDO! -->
+      <!-- DIREITA: Sala de Espera / Maior Lance, Participantes & Botão VENDIDO! -->
       <section id="host-pane-auction" class="panel host-pane">
+        <div id="host-start-card" class="host-start-card hidden">
+          <div id="host-start-waiting">
+            <div class="host-start-head">
+              <span>⏳ Sala Aberta — Aguardando iniciar</span>
+              <span id="host-waiting-players" style="color:#67E8F9;">0 participantes</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap; margin-top:7px;">
+              <button type="button" class="btn-mini host-start-preset" data-sec="0">0s</button>
+              <button type="button" class="btn-mini host-start-preset" data-sec="10">10s</button>
+              <button type="button" class="btn-mini host-start-preset" data-sec="15">15s</button>
+              <button type="button" class="btn-mini host-start-preset" data-sec="30">30s</button>
+              <button type="button" class="btn-mini host-start-preset" data-sec="60">60s</button>
+              <div class="inline-input-group" style="width:104px; padding:0 8px;">
+                <input id="host-start-sec-input" type="number" min="0" max="600" step="1" inputmode="numeric" value="30" style="padding:4px 0; font-size:0.84rem;" />
+                <span class="inline-affix" style="font-size:0.72rem;">seg</span>
+              </div>
+            </div>
+            <div style="display:flex; gap:7px; margin-top:8px;">
+              <button id="btn-host-begin-countdown" type="button" class="btn-primary-gold" style="flex:2; padding:10px 12px; font-size:0.88rem;">🚀 INICIAR LEILÃO (30s)</button>
+              <button id="btn-host-start-now" type="button" class="btn-secondary-dark" style="flex:1; font-size:0.78rem;">⚡ Iniciar Agora</button>
+            </div>
+          </div>
+
+          <div id="host-start-counting" class="hidden">
+            <div class="host-start-head" style="margin-bottom:6px;">
+              <span>🚀 INICIANDO EM:</span>
+              <span id="host-start-clock" class="host-start-clock">00:30</span>
+            </div>
+            <div style="display:flex; gap:7px;">
+              <button id="btn-host-skip-countdown" type="button" class="btn-primary-gold" style="flex:1; padding:9px 12px; font-size:0.85rem;">⚡ Liberar Agora</button>
+              <button id="btn-host-cancel-countdown" type="button" class="btn-secondary-dark" style="font-size:0.8rem;">⏸ Cancelar</button>
+            </div>
+          </div>
+        </div>
+
         <div id="host-leader-banner" class="idle"></div>
         <div id="host-players-grid"></div>
         <div class="host-auction-footer">
@@ -445,6 +495,17 @@
             </div>
             <span style="font-size:0.74rem; color:var(--text-muted);">Atualiza a duração padrão dos lotes e o tempo restante na TV e celulares imediatamente.</span>
           </div>
+          <div class="cfg-row">
+            <label style="font-size:0.8rem; font-weight:800; color:var(--gold-light);">🚀 Contagem Regressiva de Início (0s a 600s)</label>
+            <div class="field-row" style="flex-wrap:wrap;">
+              <div class="inline-input-group" style="flex:1; min-width:130px;">
+                <input id="cfg-start-sec-input" type="number" min="0" max="600" step="1" inputmode="numeric" value="30" />
+                <span class="inline-affix">seg</span>
+              </div>
+              <button id="btn-cfg-save-start-sec" type="button" class="btn-primary-gold" style="width:auto; padding:8px 14px; font-size:0.8rem;">💾 Salvar Contagem</button>
+            </div>
+            <span style="font-size:0.74rem; color:var(--text-muted);">Define a contagem padrão ao iniciar uma sala ou após clicar em "Resetar Leilão".</span>
+          </div>
           <div class="cfg-row" style="border-color:rgba(244,63,94,0.4); background:rgba(136,19,55,0.2);">
             <strong style="color:#FDA4AF; font-size:0.88rem;">Resetar Leilão</strong>
             <span style="font-size:0.76rem; color:#CBD5E1;">Reabre todos os lotes, zera os lances e restaura o saldo inicial de todos os participantes da sala.</span>
@@ -545,7 +606,41 @@
     let sb = null;
     let initialBalance = 100;
     let initialTimerSeconds = 30;
+    let initialStartSeconds = 30;
+    let lastLiveFlag = null;
+    let finalizeStartInFlight = false;
     let preLots = S.DEFAULT_LOTS.map(l => ({ ...l }));
+
+    function clampStartSeconds(v) {
+      const n = Math.floor(Number(v));
+      if (!Number.isFinite(n) || n < 0 || n > 600) return null;
+      return n;
+    }
+
+    function formatStartPreview(sec) {
+      const valid = clampStartSeconds(sec);
+      if (valid === null) return '(0–600s)';
+      return valid === 0 ? '(imediato)' : `(${S.formatTimer(valid * 1000).text})`;
+    }
+
+    function syncSetupStartUI(sec) {
+      initialStartSeconds = sec;
+      const inp = document.getElementById('setup-custom-start');
+      if (inp && Number(inp.value) !== sec) inp.value = String(sec);
+      const prev = document.getElementById('setup-start-preview');
+      if (prev) prev.textContent = formatStartPreview(sec);
+      document.querySelectorAll('#setup-start-selector .bal-pill').forEach(b => {
+        b.classList.toggle('selected', Number(b.dataset.sec) === sec);
+      });
+    }
+
+    function updateBeginButtonLabel() {
+      const inp = document.getElementById('host-start-sec-input');
+      const btn = document.getElementById('btn-host-begin-countdown');
+      if (!inp || !btn) return;
+      const val = clampStartSeconds(inp.value);
+      btn.textContent = (val === null || val === 0) ? '🚀 INICIAR LEILÃO AGORA' : `🚀 INICIAR LEILÃO (${val}s)`;
+    }
 
     function clampBalance(v) {
       const n = Math.floor(Number(v));
@@ -597,6 +692,8 @@
       document.querySelectorAll('.cfg-timer-btn').forEach(b => {
         b.classList.toggle('selected', Number(b.dataset.sec) === Number(roomData.timerDuration));
       });
+      const startInp = document.getElementById('cfg-start-sec-input');
+      if (startInp) startInp.value = String(roomData.startCountdownSeconds ?? 30);
     }
 
     async function applyStartingBalance(rawVal) {
@@ -681,6 +778,7 @@
         lastExpiredFlag = false;
       }
       roomData = nextData;
+      lastLiveFlag = S.isAuctionLive(roomData, serverOffsetMs);
       lastExpiredFlag = S.isTimerExpired(roomData, serverOffsetMs);
       renderHost();
     }
@@ -743,6 +841,8 @@
       draftLots = [];
       lastKnownLotIdx = -1;
       lastExpiredFlag = false;
+      lastLiveFlag = null;
+      finalizeStartInFlight = false;
       showScreen('screen-host-setup');
     }
 
@@ -822,8 +922,14 @@
         S.showToast('Informe um tempo padrão entre 5 e 600 segundos.', 'warn');
         return;
       }
+      const startSec = clampStartSeconds(document.getElementById('setup-custom-start').value);
+      if (startSec === null) {
+        S.showToast('Informe uma contagem de início entre 0 e 600 segundos.', 'warn');
+        return;
+      }
       initialBalance = bal;
       initialTimerSeconds = sec;
+      initialStartSeconds = startSec;
 
       const btn = document.getElementById('btn-create-room');
       btn.disabled = true;
@@ -867,6 +973,20 @@
           if (timerRes.data?.room) {
             syncServerClock(timerRes.data.server_now_ms);
             data.room = timerRes.data.room;
+          }
+        }
+
+        if (startSec !== 30) {
+          const startRes = await sb.rpc('leilao_host_action', {
+            p_room_code: currentRoomCode,
+            p_host_pin: currentHostPin,
+            p_action: 'set_start_countdown',
+            p_payload: { seconds: startSec }
+          });
+          if (startRes.error) throw startRes.error;
+          if (startRes.data?.room) {
+            syncServerClock(startRes.data.server_now_ms);
+            data.room = startRes.data.room;
           }
         }
 
@@ -923,8 +1043,43 @@
       if (timerUiInterval) clearInterval(timerUiInterval);
       let lastText = '';
       let lastUrgent = null;
-      timerUiInterval = setInterval(() => {
+      let lastStartClock = '';
+      timerUiInterval = setInterval(async () => {
         if (!roomData) return;
+
+        const isLive = S.isAuctionLive(roomData, serverOffsetMs);
+        const counting = !isLive && roomData.startCountdownEndAt != null;
+
+        if (counting) {
+          const cdMs = S.getStartCountdownMs(roomData, serverOffsetMs);
+          const cdInfo = S.formatTimer(cdMs);
+          const clockEl = document.getElementById('host-start-clock');
+          if (clockEl && cdInfo.text !== lastStartClock) {
+            clockEl.textContent = cdInfo.text;
+            lastStartClock = cdInfo.text;
+          }
+          if (cdInfo.sec <= 5 && cdInfo.sec > 0 && cdInfo.sec !== lastBeepSec) {
+            lastBeepSec = cdInfo.sec;
+            S.SoundFX.playTick();
+          }
+        }
+
+        if (lastLiveFlag === false && isLive) {
+          lastLiveFlag = true;
+          lastBeepSec = -1;
+          renderHost();
+          S.showToast('🚀 Leilão iniciado! Lances liberados!', 'success');
+          if (!roomData.auctionStarted && !finalizeStartInFlight) {
+            finalizeStartInFlight = true;
+            await hostAction('start_auction_now');
+            finalizeStartInFlight = false;
+          }
+        } else if (lastLiveFlag === null) {
+          lastLiveFlag = isLive;
+        }
+
+        if (!isLive) return;
+
         const ms = S.getRemainingMs(roomData, serverOffsetMs);
         const { text, sec } = S.formatTimer(ms);
         const expired = S.isTimerExpired(roomData, serverOffsetMs);
@@ -963,7 +1118,9 @@
       if (!roomData || !roomData.lots.length) return;
       const lot = roomData.lots[roomData.currentLotIndex] || roomData.lots[0];
       const secretLot = getSecretLotForCurrent(lot);
-      const expired = lot.status !== 'sold' && S.isTimerExpired(roomData, serverOffsetMs);
+      const isLive = S.isAuctionLive(roomData, serverOffsetMs);
+      const counting = !isLive && roomData.startCountdownEndAt != null;
+      const expired = isLive && lot.status !== 'sold' && S.isTimerExpired(roomData, serverOffsetMs);
 
       document.getElementById('host-room-code-label').textContent = roomData.roomCode;
       document.getElementById('host-pin-label').textContent = showPinInTopbar ? (currentHostPin || '----') : '••••';
@@ -971,9 +1128,17 @@
       document.getElementById('btn-t-antisnipe').classList.toggle('active-on', Boolean(roomData.antiSniping));
       document.getElementById('btn-sound').textContent = S.SoundFX.enabled ? '🔊' : '🔇';
 
+      ['btn-t30', 'btn-t60', 'host-timer-display', 'btn-t-toggle', 'btn-t-reset'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.disabled = !isLive;
+      });
+
       document.getElementById('host-lot-counter').textContent = `Lote ${roomData.currentLotIndex + 1} de ${roomData.lots.length}`;
       const statusBadge = document.getElementById('host-lot-status');
-      if (lot.status === 'sold') {
+      if (!isLive) {
+        statusBadge.textContent = counting ? 'INICIANDO...' : 'AGUARDANDO INÍCIO';
+        statusBadge.className = counting ? 'status-badge open' : 'status-badge expired';
+      } else if (lot.status === 'sold') {
         statusBadge.textContent = 'VENDIDO';
         statusBadge.className = 'status-badge sold';
       } else if (expired) {
@@ -983,8 +1148,8 @@
         statusBadge.textContent = 'EM ABERTO';
         statusBadge.className = 'status-badge open';
       }
-      document.getElementById('btn-prev-lot').disabled = roomData.currentLotIndex === 0;
-      document.getElementById('btn-next-lot').disabled = roomData.currentLotIndex === roomData.lots.length - 1;
+      document.getElementById('btn-prev-lot').disabled = !isLive || roomData.currentLotIndex === 0;
+      document.getElementById('btn-next-lot').disabled = !isLive || roomData.currentLotIndex === roomData.lots.length - 1;
 
       document.getElementById('btn-host-toggle-secret').textContent = showSecretInHost ? '🙈 Ocultar' : '👁️ Ver';
       document.getElementById('host-secret-content').classList.toggle('hidden', !showSecretInHost);
@@ -1012,15 +1177,40 @@
       }
 
       const btnReveal = document.getElementById('btn-host-reveal');
+      btnReveal.disabled = !isLive;
       if (lot.revealed) {
         btnReveal.textContent = '🙈 Ocultar na TV';
         btnReveal.className = 'revealed';
       } else {
         btnReveal.textContent = '🔓 REVELAR NA TV';
-        btnReveal.className = lot.status === 'sold' ? 'pulse-hint' : '';
+        btnReveal.className = (isLive && lot.status === 'sold') ? 'pulse-hint' : '';
       }
 
+      const startCard = document.getElementById('host-start-card');
       const banner = document.getElementById('host-leader-banner');
+      const pCount = Object.keys(roomData.players || {}).length;
+      if (!isLive) {
+        startCard.classList.remove('hidden');
+        startCard.classList.toggle('counting', counting);
+        banner.classList.add('hidden');
+        document.getElementById('host-start-waiting').classList.toggle('hidden', counting);
+        document.getElementById('host-start-counting').classList.toggle('hidden', !counting);
+        document.getElementById('host-waiting-players').textContent = `${pCount} participante${pCount === 1 ? '' : 's'}`;
+        if (!counting) {
+          const hsInp = document.getElementById('host-start-sec-input');
+          if (hsInp && document.activeElement !== hsInp) {
+            hsInp.value = String(roomData.startCountdownSeconds ?? 30);
+          }
+          updateBeginButtonLabel();
+        } else {
+          const cdInfo = S.formatTimer(S.getStartCountdownMs(roomData, serverOffsetMs));
+          document.getElementById('host-start-clock').textContent = cdInfo.text;
+        }
+      } else {
+        startCard.classList.add('hidden');
+        startCard.classList.remove('counting');
+        banner.classList.remove('hidden');
+      }
       if (lot.status === 'sold') {
         banner.className = 'sold';
         banner.innerHTML = `
@@ -1083,7 +1273,7 @@
           const isPartner = lot.status !== 'sold' && roomData.leaderCoId === p.id;
           const btn = document.createElement('button');
           btn.type = 'button';
-          btn.disabled = lot.status === 'sold' || expired;
+          btn.disabled = !isLive || lot.status === 'sold' || expired;
           btn.className = `player-tile ${p.type === 'phone' ? 'phone-type' : ''} ${isLeader ? 'is-leader' : ''} ${isPartner ? 'is-partner' : ''} ${p.balance <= 0 ? 'broke' : ''}`;
           btn.innerHTML = `
             <div class="pt-top">
@@ -1113,8 +1303,8 @@
         btnSold.classList.remove('hidden');
         btnNext.classList.add('hidden');
         const hasLeader = Boolean(roomData.leaderId && roomData.currentBid > 0);
-        btnSold.disabled = !hasLeader;
-        btnSold.classList.toggle('pulse-sold', Boolean(expired && hasLeader));
+        btnSold.disabled = !isLive || !hasLeader;
+        btnSold.classList.toggle('pulse-sold', Boolean(isLive && expired && hasLeader));
       }
     }
 
@@ -1332,6 +1522,53 @@
       document.querySelectorAll('#setup-timer-selector .bal-pill').forEach(b => {
         b.classList.toggle('selected', Number(b.dataset.sec) === val);
       });
+    });
+
+    document.querySelectorAll('#setup-start-selector .bal-pill').forEach(btn => {
+      btn.addEventListener('click', () => syncSetupStartUI(Number(btn.dataset.sec) || 0));
+    });
+    document.getElementById('setup-custom-start').addEventListener('input', (e) => {
+      const val = clampStartSeconds(e.target.value);
+      if (val !== null) initialStartSeconds = val;
+      document.getElementById('setup-start-preview').textContent = formatStartPreview(e.target.value);
+      document.querySelectorAll('#setup-start-selector .bal-pill').forEach(b => {
+        b.classList.toggle('selected', Number(b.dataset.sec) === val);
+      });
+    });
+
+    document.querySelectorAll('.host-start-preset').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const sec = Number(btn.dataset.sec) || 0;
+        document.getElementById('host-start-sec-input').value = String(sec);
+        updateBeginButtonLabel();
+        await hostAction('set_start_countdown', { seconds: sec });
+      });
+    });
+    document.getElementById('host-start-sec-input').addEventListener('input', updateBeginButtonLabel);
+    document.getElementById('btn-host-begin-countdown').addEventListener('click', async () => {
+      const sec = clampStartSeconds(document.getElementById('host-start-sec-input').value);
+      if (sec === null) { S.showToast('Informe entre 0 e 600 segundos.', 'warn'); return; }
+      const res = await hostAction('begin_start_countdown', { seconds: sec });
+      if (res) S.showToast(sec > 0 ? `🚀 Contagem iniciada (${sec}s)!` : '🚀 Leilão iniciado! Lances liberados!', 'success');
+    });
+    document.getElementById('btn-host-start-now').addEventListener('click', async () => {
+      const res = await hostAction('start_auction_now');
+      if (res) S.showToast('🚀 Leilão iniciado! Lances liberados!', 'success');
+    });
+    document.getElementById('btn-host-skip-countdown').addEventListener('click', async () => {
+      const res = await hostAction('start_auction_now');
+      if (res) S.showToast('🚀 Leilão liberado imediatamente!', 'success');
+    });
+    document.getElementById('btn-host-cancel-countdown').addEventListener('click', async () => {
+      const res = await hostAction('cancel_start_countdown');
+      if (res) S.showToast('⏸ Contagem cancelada. Sala voltou a aguardar.', 'info');
+    });
+    document.getElementById('btn-cfg-save-start-sec').addEventListener('click', async () => {
+      const sec = clampStartSeconds(document.getElementById('cfg-start-sec-input').value);
+      if (sec === null) { S.showToast('Informe entre 0 e 600 segundos.', 'warn'); return; }
+      if (await hostAction('set_start_countdown', { seconds: sec })) {
+        S.showToast(`🚀 Contagem de início salva em ${sec}s.`, 'success');
+      }
     });
 
     document.getElementById('btn-open-pre-lots').addEventListener('click', () => {

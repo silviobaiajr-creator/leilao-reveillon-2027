@@ -115,7 +115,7 @@
           <div id="tv-stage-winner" class="hidden"></div>
 
           <div class="tv-clue-card">
-            <div class="tv-clue-label">Dica do Prêmio</div>
+            <div id="tv-clue-label" class="tv-clue-label">Dica do Prêmio</div>
             <blockquote id="tv-clue-text"></blockquote>
           </div>
         </div>
@@ -185,6 +185,7 @@
       var isConnecting = false;
       var lastBeepSec = -1;
       var lastExpiredFlag = false;
+      var lastLiveFlag = null;
       var lastKnownLotIdx = -1;
       var lastTimerText = '';
       var lastUrgentFlag = null;
@@ -258,6 +259,23 @@
         return { text: pad2(m) + ':' + pad2(s), sec: sec };
       }
 
+      function isAuctionLive(data, offsetMs) {
+        if (!data) return false;
+        if (data.auctionStarted) return true;
+        if (data.startCountdownEndAt !== null && data.startCountdownEndAt !== undefined) {
+          return (new Date().getTime() + (offsetMs || 0)) >= data.startCountdownEndAt;
+        }
+        return false;
+      }
+
+      function getStartCountdownMs(data, offsetMs) {
+        if (!data || data.auctionStarted || data.startCountdownEndAt === null || data.startCountdownEndAt === undefined) {
+          return 0;
+        }
+        var rem = data.startCountdownEndAt - (new Date().getTime() + (offsetMs || 0));
+        return rem > 0 ? rem : 0;
+      }
+
       function isTimerExpired(data, offsetMs) {
         if (!data || !data.timerEndAt) return false;
         return (new Date().getTime() + (offsetMs || 0)) >= data.timerEndAt;
@@ -310,6 +328,9 @@
           timerEndAt: row.timer_end_at !== null && row.timer_end_at !== undefined && row.timer_end_at !== '' ? Number(row.timer_end_at) : null,
           timerPausedRemaining: row.timer_paused_remaining !== null && row.timer_paused_remaining !== undefined && row.timer_paused_remaining !== '' ? Number(row.timer_paused_remaining) : null,
           antiSniping: parseBoolVal(row.anti_sniping),
+          auctionStarted: row.auction_started === undefined || row.auction_started === null ? true : parseBoolVal(row.auction_started),
+          startCountdownSeconds: Number(row.start_countdown_seconds !== null && row.start_countdown_seconds !== undefined ? row.start_countdown_seconds : 30),
+          startCountdownEndAt: row.start_countdown_end_at !== null && row.start_countdown_end_at !== undefined && row.start_countdown_end_at !== '' ? Number(row.start_countdown_end_at) : null,
           lots: Object.prototype.toString.call(lots) === '[object Array]' ? lots : [],
           players: players && typeof players === 'object' ? players : {}
         };
@@ -337,6 +358,18 @@
           b = bidsArr[i] || {};
           bidsParts.push([b.amount, b.bidderName, b.at || ''].join(':'));
         }
+        var playersObj = r.players || {};
+        var pKeys = [];
+        var pk;
+        for (pk in playersObj) {
+          if (Object.prototype.hasOwnProperty.call(playersObj, pk)) pKeys.push(pk);
+        }
+        pKeys.sort();
+        var pParts = [];
+        for (i = 0; i < pKeys.length; i++) {
+          pk = pKeys[i];
+          pParts.push(pk + ':' + ((playersObj[pk] && playersObj[pk].name) || ''));
+        }
         return [
           r.roomCode,
           r.currentLotIndex,
@@ -350,8 +383,12 @@
           r.timerEndAt !== null ? r.timerEndAt : '',
           r.timerPausedRemaining !== null ? r.timerPausedRemaining : '',
           r.antiSniping ? 1 : 0,
+          r.auctionStarted ? 1 : 0,
+          r.startCountdownSeconds,
+          r.startCountdownEndAt !== null ? r.startCountdownEndAt : '',
           bidsParts.join('~'),
-          lotsParts.join('~')
+          lotsParts.join('~'),
+          pParts.join('~')
         ].join('|');
       }
 
@@ -813,6 +850,7 @@
         }
 
         roomData = nextData;
+        lastLiveFlag = isAuctionLive(roomData, serverOffsetMs);
         lastExpiredFlag = isTimerExpired(roomData, serverOffsetMs);
         renderTv(isNewBid);
       }
@@ -820,17 +858,51 @@
       function updateTimerDisplayImmediate() {
         if (!roomData) return;
         var lot = roomData.lots[roomData.currentLotIndex] || roomData.lots[0];
-        var isSold = Boolean(lot && lot.status === 'sold');
+        var isLive = isAuctionLive(roomData, serverOffsetMs);
+        var counting = !isLive && roomData.startCountdownEndAt !== null && roomData.startCountdownEndAt !== undefined;
+        var isSold = Boolean(isLive && lot && lot.status === 'sold');
         var card = byId('tv-timer-card');
         var disp = byId('tv-timer-display');
         var kicker = byId('tv-timer-kicker');
 
-        if (domCache.timerSoldMode !== isSold) {
-          domCache.timerSoldMode = isSold;
+        var timerMode = !isLive ? (counting ? 'counting' : 'waiting') : (isSold ? 'sold' : 'live');
+        if (domCache.timerMode !== timerMode) {
+          domCache.timerMode = timerMode;
           toggleClass(card, 'sold-compact', isSold);
           if (kicker) {
-            kicker.textContent = isSold ? '🔨 PREGÃO ENCERRADO' : '⚡ TEMPO RESTANTE';
+            if (timerMode === 'counting') kicker.textContent = '★ O LEILÃO COMEÇA EM';
+            else if (timerMode === 'waiting') kicker.textContent = '★ AGUARDANDO LARGADA';
+            else if (timerMode === 'sold') kicker.textContent = '★ PREGÃO ENCERRADO';
+            else kicker.textContent = '⚡ TEMPO RESTANTE';
           }
+        }
+
+        if (!isLive) {
+          if (counting) {
+            var cdInfo = formatTimer(getStartCountdownMs(roomData, serverOffsetMs));
+            if (lastTimerText !== cdInfo.text) {
+              lastTimerText = cdInfo.text;
+              if (disp) disp.textContent = cdInfo.text;
+            }
+            var cdUrgent = cdInfo.sec <= 5;
+            if (lastUrgentFlag !== cdUrgent) {
+              lastUrgentFlag = cdUrgent;
+              toggleClass(disp, 'urgent', cdUrgent);
+              toggleClass(card, 'urgent', cdUrgent);
+            }
+          } else {
+            var waitTxt = 'AGUARDE';
+            if (lastTimerText !== waitTxt) {
+              lastTimerText = waitTxt;
+              if (disp) disp.textContent = waitTxt;
+            }
+            if (lastUrgentFlag !== false) {
+              lastUrgentFlag = false;
+              toggleClass(disp, 'urgent', false);
+              toggleClass(card, 'urgent', false);
+            }
+          }
+          return;
         }
 
         if (isSold) {
@@ -866,8 +938,10 @@
         if (!roomData || !roomData.lots.length) return;
         var lot = roomData.lots[roomData.currentLotIndex] || roomData.lots[0];
         var numStr = pad2(roomData.currentLotIndex + 1);
-        var isSold = lot.status === 'sold';
-        var expired = !isSold && isTimerExpired(roomData, serverOffsetMs);
+        var isLive = isAuctionLive(roomData, serverOffsetMs);
+        var counting = !isLive && roomData.startCountdownEndAt !== null && roomData.startCountdownEndAt !== undefined;
+        var isSold = isLive && lot.status === 'sold';
+        var expired = isLive && !isSold && isTimerExpired(roomData, serverOffsetMs);
 
         if (domCache.roomCode !== roomData.roomCode) {
           domCache.roomCode = roomData.roomCode;
@@ -879,20 +953,30 @@
           byId('btn-tv-sound').textContent = soundEnabled ? '🔊' : '🔇';
         }
 
-        var lotHeaderTxt = 'Lote ' + (roomData.currentLotIndex + 1) + ' de ' + roomData.lots.length;
-        if (domCache.lotHeaderTxt !== lotHeaderTxt) {
-          domCache.lotHeaderTxt = lotHeaderTxt;
+        var lotHeaderTxt = !isLive
+          ? (counting ? 'Contagem Regressiva!' : 'Sala de Espera')
+          : ('Lote ' + (roomData.currentLotIndex + 1) + ' de ' + roomData.lots.length);
+        var svgText = !isLive ? '★' : numStr;
+        var lotSig = lotHeaderTxt + '|' + svgText;
+        if (domCache.lotSig !== lotSig) {
+          domCache.lotSig = lotSig;
           byId('tv-lot-counter').textContent = lotHeaderTxt;
           var svgNum = byId('tv-svg-lot-num');
-          if (svgNum) svgNum.textContent = numStr;
+          if (svgNum) svgNum.textContent = svgText;
         }
 
-        var statusKey = isSold ? 'sold' : (expired ? 'expired' : 'open');
+        var statusKey = !isLive ? (counting ? 'counting' : 'waiting') : (isSold ? 'sold' : (expired ? 'expired' : 'open'));
         if (domCache.statusKey !== statusKey) {
           domCache.statusKey = statusKey;
           var statusBadge = byId('tv-lot-status');
-          if (statusKey === 'sold') {
-            statusBadge.textContent = '🔨 VENDIDO';
+          if (statusKey === 'counting') {
+            statusBadge.textContent = 'VAI COMEÇAR!';
+            statusBadge.className = 'status-badge open';
+          } else if (statusKey === 'waiting') {
+            statusBadge.textContent = 'AGUARDANDO';
+            statusBadge.className = 'status-badge expired';
+          } else if (statusKey === 'sold') {
+            statusBadge.textContent = '★ VENDIDO';
             statusBadge.className = 'status-badge sold';
           } else if (statusKey === 'expired') {
             statusBadge.textContent = 'TEMPO ESGOTADO';
@@ -903,18 +987,57 @@
           }
         }
 
-        var clueTxt = '"' + (lot.clue || '') + '"';
-        if (domCache.clueTxt !== clueTxt) {
-          domCache.clueTxt = clueTxt;
-          byId('tv-clue-text').textContent = clueTxt;
+        var clueLabelEl = byId('tv-clue-label');
+        var clueTextEl = byId('tv-clue-text');
+        if (!isLive) {
+          var pObj = roomData.players || {};
+          var pArr = [];
+          var k;
+          for (k in pObj) {
+            if (Object.prototype.hasOwnProperty.call(pObj, k) && pObj[k] && pObj[k].name) {
+              pArr.push(cleanTvName(pObj[k].name));
+            }
+          }
+          var waitLabel = 'PARTICIPANTES NA SALA (' + pArr.length + ')';
+          if (domCache.clueLabel !== waitLabel) {
+            domCache.clueLabel = waitLabel;
+            if (clueLabelEl) clueLabelEl.textContent = waitLabel;
+          }
+          var guestsHtml = '';
+          if (pArr.length === 0) {
+            guestsHtml = 'Aponte a câmera para o QR CODE acima ou entre pelo link do WhatsApp!';
+          } else {
+            var gi;
+            guestsHtml = '<div class="tv-guest-chips">';
+            for (gi = 0; gi < pArr.length; gi++) {
+              guestsHtml += '<span class="tv-guest-chip">' + escapeHtml(pArr[gi]) + '</span>';
+            }
+            guestsHtml += '</div>';
+          }
+          var guestSig = 'G|' + guestsHtml;
+          if (domCache.clueTxt !== guestSig) {
+            domCache.clueTxt = guestSig;
+            clueTextEl.innerHTML = guestsHtml;
+          }
+        } else {
+          if (domCache.clueLabel !== 'Dica do Prêmio') {
+            domCache.clueLabel = 'Dica do Prêmio';
+            if (clueLabelEl) clueLabelEl.textContent = 'Dica do Prêmio';
+          }
+          var clueTxt = '"' + (lot.clue || '') + '"';
+          if (domCache.clueTxt !== clueTxt) {
+            domCache.clueTxt = clueTxt;
+            clueTextEl.textContent = clueTxt;
+          }
         }
 
-        var revealSig = lot.revealed ? ('1|' + lot.type + '|' + (lot.secretItem || '')) : '0';
+        var showReveal = isLive && lot.revealed;
+        var revealSig = showReveal ? ('1|' + lot.type + '|' + (lot.secretItem || '')) : '0';
         if (domCache.revealSig !== revealSig) {
           domCache.revealSig = revealSig;
           var closedBox = byId('tv-closed-box');
           var revealBox = byId('tv-reveal-box');
-          if (lot.revealed) {
+          if (showReveal) {
             addClass(closedBox, 'hidden');
             removeClass(revealBox, 'hidden');
             var isPrank = lot.type === 'prank';
@@ -943,11 +1066,17 @@
           }
         }
 
-        var antiKey = isSold ? 'sold' : (expired ? 'locked' : (roomData.antiSniping ? 'on' : 'off'));
+        var antiKey = !isLive ? (counting ? 'pre_count' : 'pre_wait') : (isSold ? 'sold' : (expired ? 'locked' : (roomData.antiSniping ? 'on' : 'off')));
         if (domCache.antiKey !== antiKey) {
           domCache.antiKey = antiKey;
           var antiPill = byId('tv-antisnipe-pill');
-          if (antiKey === 'sold') {
+          if (antiKey === 'pre_count') {
+            antiPill.textContent = 'Prepare seu celular para dar lances!';
+            antiPill.className = 'tv-pill-sm';
+          } else if (antiKey === 'pre_wait') {
+            antiPill.textContent = 'O leiloeiro iniciará em instantes';
+            antiPill.className = 'tv-pill-sm off';
+          } else if (antiKey === 'sold') {
             antiPill.textContent = 'Martelo batido pelo leiloeiro';
             antiPill.className = 'tv-pill-sm';
           } else if (antiKey === 'locked') {
@@ -966,12 +1095,19 @@
 
         var leaderClass = '';
         var leaderHtml = '';
-        if (isSold) {
+        if (!isLive) {
+          leaderClass = counting ? 'prestart counting' : 'prestart';
+          leaderHtml = counting
+            ? '<div class="tv-winner-ribbon">★ PREPARE-SE! ★</div>' +
+              '<div class="tv-winner-hero-name" style="font-size:2.1rem; font-size:clamp(1.4rem, 3.6vh, 2.4rem); white-space:normal;">PREPARE O DEDO! LANCES LIBERADOS NO ZERO!</div>'
+            : '<div class="tv-winner-ribbon">★ SALA ABERTA ★</div>' +
+              '<div class="tv-winner-hero-name" style="font-size:2rem; font-size:clamp(1.35rem, 3.3vh, 2.25rem); white-space:normal;">ENTRE PELO CELULAR PARA PARTICIPAR</div>';
+        } else if (isSold) {
           leaderClass = 'sold';
           leaderHtml =
             '<div class="tv-winner-ribbon">' + SVG_TROPHY + '<span>GANHADOR(A) DO LOTE!</span></div>' +
             '<div class="tv-winner-hero-name">👑 ' + escapeHtml(cleanWinner) + '</div>' +
-            '<div class="tv-winner-price-pill">🔨 ARREMATADO POR ' + escapeHtml(formatBRL(lot.soldPrice)) + '</div>';
+            '<div class="tv-winner-price-pill">ARREMATADO POR ' + escapeHtml(formatBRL(lot.soldPrice)) + '</div>';
         } else if (roomData.leaderId && roomData.currentBid > 0) {
           var cleanL1 = cleanTvName(roomData.leaderName);
           var cleanL2 = cleanTvName(roomData.leaderCoName);
@@ -1007,21 +1143,25 @@
           addClass(leaderCard, 'flash-bid');
         }
 
-        var rawBids = roomData.recentBids || [];
-        var maxBids = rawBids.length < 5 ? rawBids.length : 5;
         var bidsHtml = '';
-        if (maxBids === 0) {
-          bidsHtml = '<div style="flex:1; display:flex; align-items:center; justify-content:center; color:var(--text-muted); font-size:1.1rem; font-weight:700; text-align:center;">Os lances aparecerão aqui ao vivo!</div>';
+        if (!isLive) {
+          bidsHtml = '<div style="flex:1; display:flex; align-items:center; justify-content:center; color:var(--text-muted); font-size:1.15rem; font-weight:700; text-align:center;">Assim que o cronômetro zerar, os lances aparecerão aqui ao vivo!</div>';
         } else {
-          var i, b, cleanBidder;
-          for (i = 0; i < maxBids; i++) {
-            b = rawBids[i];
-            cleanBidder = cleanTvName(b.bidderName);
-            bidsHtml +=
-              '<div class="tv-bid-row' + (i === 0 ? ' newest' : '') + '">' +
-                '<span class="tv-bid-who">' + (i === 0 ? '👑 ' : '• ') + escapeHtml(cleanBidder) + '</span>' +
-                '<span class="tv-bid-val">' + escapeHtml(formatBRL(b.amount)) + '</span>' +
-              '</div>';
+          var rawBids = roomData.recentBids || [];
+          var maxBids = rawBids.length < 5 ? rawBids.length : 5;
+          if (maxBids === 0) {
+            bidsHtml = '<div style="flex:1; display:flex; align-items:center; justify-content:center; color:var(--text-muted); font-size:1.1rem; font-weight:700; text-align:center;">Os lances aparecerão aqui ao vivo!</div>';
+          } else {
+            var i, b, cleanBidder;
+            for (i = 0; i < maxBids; i++) {
+              b = rawBids[i];
+              cleanBidder = cleanTvName(b.bidderName);
+              bidsHtml +=
+                '<div class="tv-bid-row' + (i === 0 ? ' newest' : '') + '">' +
+                  '<span class="tv-bid-who">' + (i === 0 ? '👑 ' : '• ') + escapeHtml(cleanBidder) + '</span>' +
+                  '<span class="tv-bid-val">' + escapeHtml(formatBRL(b.amount)) + '</span>' +
+                '</div>';
+            }
           }
         }
         if (domCache.bidsHtml !== bidsHtml) {
@@ -1229,10 +1369,32 @@
         lastUrgentFlag = null;
         timerUiInterval = window.setInterval(function () {
           if (!roomData) return;
-          var lot = roomData.lots[roomData.currentLotIndex] || roomData.lots[0];
-          var isSold = Boolean(lot && lot.status === 'sold');
+          var isLive = isAuctionLive(roomData, serverOffsetMs);
+          var counting = !isLive && roomData.startCountdownEndAt !== null && roomData.startCountdownEndAt !== undefined;
           updateTimerDisplayImmediate();
 
+          if (counting) {
+            var cdInfo = formatTimer(getStartCountdownMs(roomData, serverOffsetMs));
+            if (cdInfo.sec <= 10 && cdInfo.sec > 0 && cdInfo.sec !== lastBeepSec) {
+              lastBeepSec = cdInfo.sec;
+              playTickSound();
+            }
+          }
+
+          if (lastLiveFlag === false && isLive) {
+            lastLiveFlag = true;
+            lastBeepSec = -1;
+            playFanfareSound();
+            launchConfetti(55);
+            renderTv(false);
+            return;
+          }
+          if (lastLiveFlag === null) lastLiveFlag = isLive;
+
+          if (!isLive) return;
+
+          var lot = roomData.lots[roomData.currentLotIndex] || roomData.lots[0];
+          var isSold = Boolean(lot && lot.status === 'sold');
           if (isSold) return;
 
           var ms = getRemainingMs(roomData, serverOffsetMs);
@@ -1341,6 +1503,7 @@
         domCache = {};
         lastKnownLotIdx = -1;
         lastExpiredFlag = false;
+        lastLiveFlag = null;
         lastTimerText = '';
         lastUrgentFlag = null;
         showJoinError('');

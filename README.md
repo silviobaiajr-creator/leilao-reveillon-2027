@@ -18,6 +18,11 @@ Aplicação web multiplayer em tempo real com **3 URLs independentes** (uma para
    - Aceita `?sala=XXXX` (já vem preenchido no QR Code e no botão do WhatsApp).
    - **Dica compacta** no topo e **8 botões grandes de lance rápido** (`+ B$ 1`, `+ B$ 2`, `+ B$ 3`, `+ B$ 4`, `+ B$ 5`, `+ B$ 10`, `+ B$ 15`, `+ B$ 20`) ocupando a maior parte da tela, além de valor livre e `ALL-IN`.
 
+## Sala de espera e contagem regressiva de início
+- Toda nova sala (ou sala após *Resetar Leilão*) começa em **Sala de Espera** (`AGUARDANDO INÍCIO`): os convidados já entram pelo QR Code/WhatsApp e veem seus nomes na TV, mas os botões de lance ficam travados até o leiloeiro dar a largada.
+- O leiloeiro pode configurar a **contagem regressiva de início** (`0s` a `600s`) antes de criar a sala, no card da sala aberta ou em **⚙️ Config**, e clicar em **🚀 INICIAR LEILÃO** (ou **⚡ Iniciar Agora** para liberar sem espera).
+- Durante a contagem, a TV e todos os celulares exibem o cronômetro regressivo ao vivo; ao chegar em **`00:00`**, os lances são destravados automaticamente no banco e em todas as telas.
+
 ## Dinâmica do cronômetro (Opção 2)
 - Enquanto o tempo está parado (`00:30` sem iniciar), os lances estão liberados normalmente (ideal enquanto você lê a dica).
 - Ao iniciar o tempo (qualquer duração de **`5s` a `600s`** configurável na criação da sala, clicando no relógio da barra superior ou em **⚙️ Config**), todo lance nos últimos **5 segundos** renova o relógio para **`00:05`** (anti-sniping).
